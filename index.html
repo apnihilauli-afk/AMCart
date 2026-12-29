@@ -705,56 +705,116 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
 
  
 
-/* Responsive dashboard layout: this CSS is intentionally in the document head. */
-html, body { width:100%; max-width:100%; overflow-x:hidden; }
-*, *::before, *::after { box-sizing:border-box; }
-body { min-width:0; }
-#view-admin, #view-seller, #view-delivery, #view-orders,
-#view-admin *, #view-seller *, #view-delivery *, #view-orders *,
-#stab-dashboard, #stab-payouts, #stab-orders,
-#stab-dashboard *, #stab-payouts *, #stab-orders * {
-  min-width:0;
+/* Desktop header visibility fix: keep Login, Cart and Menu fully visible */
+@media (min-width: 769px) {
+  .header-top {
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    overflow: visible !important;
+    row-gap: 8px !important;
+  }
+  .brand-wrap { flex: 0 0 auto !important; }
+  #search-wrap.header-search {
+    flex: 1 1 260px !important;
+    min-width: 180px !important;
+    max-width: 560px !important;
+    overflow: hidden !important;
+  }
+  #buyer-pincode-bar {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+  .header-actions {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    min-width: max-content !important;
+    overflow: visible !important;
+  }
+  .desktop-nav {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+  #open-login, #logout-btn, #nav-cart, #open-policy-drawer {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    visibility: visible;
+  }
+  #nav-cart, #open-policy-drawer {
+    min-height: 34px !important;
+    min-width: 42px !important;
+    justify-content: center !important;
+  }
 }
-#view-admin, #view-seller, #view-orders,
-#stab-dashboard, #stab-payouts, #stab-orders {
-  width:100%; max-width:100%; overflow-x:hidden;
-}
-#view-admin .card, #view-seller .card, #view-orders .card,
-#view-admin .folder-body, #view-seller .folder-body,
-#view-admin .side-page-body, #view-seller .side-page-body {
-  max-width:100%; overflow-x:auto;
-}
-#view-admin .form-grid, #view-seller .form-grid,
-#view-admin .kpis, #view-seller .kpis,
-#view-admin .folder-grid, #view-seller .folder-grid,
-#view-admin .invoice-grid, #view-seller .invoice-grid {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));
-}
-#view-admin table, #view-seller table, #view-orders table,
-#dm-orders-table table, #delivery-orders-area table {
-  width:max-content; min-width:100%; max-width:none; table-layout:auto;
-}
-#view-admin th, #view-admin td, #view-seller th, #view-seller td,
-#view-orders th, #view-orders td {
-  overflow-wrap:anywhere; white-space:normal;
-}
-#view-admin input, #view-admin select, #view-admin textarea,
-#view-seller input, #view-seller select, #view-seller textarea,
-#view-admin button, #view-seller button { max-width:100%; }
-@media (min-width:769px) {
-  #view-admin, #view-seller, #view-orders { padding:clamp(10px,1.5vw,20px); }
-  #view-admin .form-grid, #view-seller .form-grid { grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
-}
-@media (max-width:900px) {
-  #view-admin, #view-seller, #view-orders { padding:10px; }
-  #view-admin .form-grid, #view-seller .form-grid,
-  #view-admin .kpis, #view-seller .kpis { grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); }
-}
-@media (max-width:520px) {
-  #view-admin, #view-seller, #view-orders { padding:8px; }
-  #view-admin .card, #view-seller .card { padding:10px; }
-  #view-admin .form-grid, #view-seller .form-grid,
-  #view-admin .kpis, #view-seller .kpis { grid-template-columns:minmax(0,1fr); }
+
+
+
+/* Responsive repair for phone browsers using "Desktop site" (769px–1100px).
+   Keep the existing desktop controls, but give them separate rows instead of
+   squeezing the entire header into one narrow line. */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .site-header { width: 100%; overflow: visible !important; }
+  .header-top {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px 10px !important;
+    padding: 9px 12px !important;
+    overflow: visible !important;
+  }
+  .brand-wrap { flex: 0 0 auto !important; min-width: max-content !important; }
+  .brand { font-size: 18px !important; }
+  #buyer-pincode-bar {
+    order: 2 !important; flex: 0 1 auto !important;
+    min-width: 0 !important; max-width: 100% !important;
+    margin-left: auto !important; overflow: visible !important;
+  }
+  #search-wrap.header-search,
+  #search-wrap.header-search:not(.search-open) {
+    order: 3 !important; flex: 1 1 100% !important;
+    width: 100% !important; max-width: none !important;
+    min-width: 0 !important; height: 40px !important;
+    margin: 0 !important; overflow: hidden !important;
+  }
+  #search-wrap.header-search input { font-size: 14px !important; }
+  .header-actions {
+    order: 4 !important; flex: 1 1 100% !important;
+    width: 100% !important; min-width: 0 !important;
+    display: flex !important; flex-wrap: wrap !important;
+    align-items: center !important; justify-content: flex-start !important;
+    gap: 7px !important; overflow: visible !important;
+  }
+  .desktop-nav {
+    display: flex !important; flex: 1 1 100% !important;
+    min-width: 0 !important; flex-wrap: wrap !important;
+    align-items: center !important; justify-content: flex-start !important;
+    gap: 7px !important; overflow: visible !important;
+  }
+  .desktop-nav button, .header-actions > button {
+    flex: 0 0 auto !important; min-height: 36px !important;
+    padding: 7px 10px !important; font-size: 12.5px !important;
+    white-space: nowrap !important;
+  }
+  .user-chip { max-width: 180px !important; font-size: 11.5px !important; }
+  .sub-nav { padding: 7px 10px !important; }
+  .sub-nav-inner {
+    width: 100% !important; max-width: 100% !important;
+    overflow-x: auto !important; flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cat-chip { flex: 0 0 auto !important; font-size: 12px !important; padding: 7px 12px !important; }
 }
 
 </style>
@@ -2478,95 +2538,40 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       cart = []; saveCart(); return { inv, orderId: insertedOrder?.id || null };
     }
 
-    async function requestRazorpayOrder(orderCode) {
-      const { data, error } = await sb.functions.invoke("create-razorpay-order", {
-        body: { order_code: orderCode }
-      });
-      if (error) {
-        let detail = error.message || "Payment order could not be created";
-        try {
-          const payload = await error.context?.json?.();
-          if (payload?.error) detail = payload.error;
-        } catch {}
-        throw new Error(detail);
-      }
-      if (!data?.razorpay_order_id || !data?.key_id || !Number(data?.amount)) {
-        throw new Error(data?.error || "Razorpay order response is incomplete");
-      }
-      return data;
-    }
-
-    async function waitForWebhookPayment(orderId, paymentId, attempts = 30) {
-      for (let i = 0; i < attempts; i++) {
-        const { data, error } = await sb.from("orders")
-          .select("id, payment_status, status, razorpay_payment_id, invoice_number, total, items, seller_id, order_placed")
-          .eq("id", orderId)
-          .eq("customer_id", currentUser.id)
-          .maybeSingle();
-        if (error) throw new Error("Payment confirmation status could not be checked: " + error.message);
-        if (data) {
-          const state = String(data.payment_status || "").toLowerCase();
-          if (["razorpay_paid", "paid", "captured", "settled"].includes(state)) {
-            if (data.razorpay_payment_id && data.razorpay_payment_id !== paymentId) {
-              throw new Error("Payment ID does not match the confirmed order. Please contact support.");
-            }
-            return data;
-          }
-          if (state === "failed") throw new Error("Razorpay ने भुगतान असफल बताया है। कृपया दोबारा प्रयास करें।");
-        }
-        await new Promise(resolve => setTimeout(resolve, 2000));
-      }
-      return null;
-    }
-
-    function openRazorpayCheckout({ refOrderId, orderId, addr, razorpayOrder }) {
+    function openRazorpayCheckout({ refOrderId, orderId = null, total, addr }) {
       const m = $("payment-msg");
       const rzp = new window.Razorpay({
-        key: razorpayOrder.key_id,
-        order_id: razorpayOrder.razorpay_order_id,
-        amount: Number(razorpayOrder.amount),
-        currency: razorpayOrder.currency || "INR",
-        name: ADMIN_PAYEE_NAME,
-        description: `Order ${refOrderId}`,
-        notes: { order_id: refOrderId, order_ref: refOrderId, customer_email: currentUser.email || "", pincode: addr.pincode || "" },
+        key: RAZORPAY_KEY_ID, amount: Math.round(Number(total || 0) * 100), currency: "INR", name: ADMIN_PAYEE_NAME, description: `Order ${refOrderId}`,
+        notes: { order_id: refOrderId, order_ref: refOrderId, customer_email: currentUser.email || "", pincode: addr.pincode || "", webhook_target: RAZORPAY_WEBHOOK_URL },
         prefill: { name: addr.name || "", contact: addr.phone || "", email: currentUser.email || "" },
         handler: async function (response) {
           try {
-            if (!response?.razorpay_payment_id || response.razorpay_order_id !== razorpayOrder.razorpay_order_id) {
-              throw new Error("Razorpay response could not be matched to this order.");
-            }
+            const payId = response.razorpay_payment_id || refOrderId;
+            const res = await finalizeOrderRecord({ refOrderId, orderId, paymentRef: payId });
             m.classList.remove("hidden");
-            m.className = "msg";
-            m.textContent = "भुगतान प्राप्त हुआ। सर्वर से पुष्टि की जा रही है…";
-            const confirmed = await waitForWebhookPayment(orderId, response.razorpay_payment_id);
-            if (!confirmed) {
-              m.className = "msg";
-              m.textContent = "भुगतान Razorpay से प्राप्त हुआ है, लेकिन सर्वर पुष्टि अभी बाकी है। कृपया दोबारा भुगतान न करें। कुछ देर बाद My Orders रिफ्रेश करें।";
-              return;
-            }
-            cart = []; saveCart();
-            m.className = "msg ok";
-            m.textContent = `भुगतान सर्वर से सत्यापित हो गया। ऑर्डर ${refOrderId} सफल है।`;
-            await loadProducts();
-            showView("orders");
-          } catch (err) {
-            m.classList.remove("hidden");
-            m.className = "msg err";
-            m.textContent = err?.message || "भुगतान की पुष्टि नहीं हो सकी। कृपया My Orders जाँचें; दोबारा भुगतान न करें।";
-          } finally {
-            unlockPaymentButton();
-          }
+            if (res.error) { m.className = "msg err"; m.textContent = res.error.message; return; }
+            m.className = "msg ok"; m.textContent = `Razorpay Payment Paid (${payId})! Invoice: ${res.inv} — ऑर्डर Ordered हो गया है; सेलर कन्फ़र्म करने के बाद ट्रैकिंग दिखेगी।`;
+            await loadProducts(); showView("orders");
+          } finally { unlockPaymentButton(); }
         },
         modal: {
           ondismiss: function () {
             unlockPaymentButton();
             m.classList.remove("hidden"); m.className = "msg err";
-            m.textContent = "पेमेंट विंडो बंद हुई। यदि भुगतान कट गया हो तो My Orders में सर्वर पुष्टि जाँचें; तुरंत दोबारा भुगतान न करें।";
+            m.textContent = "पेमेंट रद्द कर दिया गया। यह अधूरा अटेम्प्ट 'मेरे ऑर्डर्स' में नहीं दिखेगा।";
           }
         }
       });
-      rzp.on("payment.failed", function (resp) {
+      rzp.on("payment.failed", async function (resp) {
         unlockPaymentButton();
+        if (orderId) {
+          try {
+            await sb.from("orders")
+              .update({ payment_status: "failed" })
+              .eq("id", orderId)
+              .eq("payment_status", "initiated");
+          } catch {}
+        }
         m.classList.remove("hidden"); m.className = "msg err";
         m.textContent = "Razorpay Payment Failed: " + (resp?.error?.description || "Try again") + " — कृपया दोबारा कोशिश करें।";
       });
@@ -2583,24 +2588,14 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       if (typeof window.Razorpay !== "function") { m.classList.remove("hidden"); m.className = "msg err"; m.textContent = "Razorpay SDK लोड नहीं हुआ।"; return; }
       paymentBusy = true; btn.disabled = true;
       const refOrderId = "HB_RZP_" + Date.now();
-      try {
-        const pendingRes = await createPendingOrderRecord(refOrderId);
-        if (pendingRes.error || !pendingRes.order?.id) throw new Error(pendingRes.error?.message || "Pending order सेव नहीं हो सका।");
-        const razorpayOrder = await requestRazorpayOrder(refOrderId);
-        openRazorpayCheckout({ refOrderId, orderId: pendingRes.order.id, addr, razorpayOrder });
-      } catch (err) {
-        unlockPaymentButton();
-        m.classList.remove("hidden"); m.className = "msg err";
-        m.textContent = "पेमेंट शुरू नहीं हो सका: " + (err?.message || "Unknown error");
-      }
+      const pendingRes = await createPendingOrderRecord(refOrderId);
+      if (pendingRes.error) { unlockPaymentButton(); m.classList.remove("hidden"); m.className = "msg err"; m.textContent = "Pending order सेव नहीं हो सका: " + pendingRes.error.message; return; }
+      openRazorpayCheckout({ refOrderId, orderId: pendingRes.order?.id || null, total, addr });
     };
 
-    window.retryPendingOrderPayment = async (orderId) => {
+    window.retryPendingOrderPayment = (orderId) => {
       const o = allOrders.find((x) => x.id === orderId);
-      if (!o || !currentUser || typeof window.Razorpay !== "function") return alert("ऑर्डर या Razorpay SDK उपलब्ध नहीं है।");
-      if (String(o.payment_status || "").toLowerCase() !== "initiated" || String(o.status || "").toLowerCase() !== "pending_payment") {
-        return alert("यह ऑर्डर अभी दोबारा भुगतान के लिए उपलब्ध नहीं है।");
-      }
+      if (!o || !currentUser || typeof window.Razorpay !== "function") return alert("Razorpay SDK लोड नहीं हुआ।");
       const first = (o.items || [])[0] || {};
       const dm = first.delivery_meta || {};
       const addr = {
@@ -2614,13 +2609,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       };
       paymentBusy = true;
       if ($("pay-razorpay-btn")) $("pay-razorpay-btn").disabled = true;
-      try {
-        const razorpayOrder = await requestRazorpayOrder(o.order_code);
-        openRazorpayCheckout({ refOrderId: o.order_code, orderId: o.id, addr, razorpayOrder });
-      } catch (err) {
-        unlockPaymentButton();
-        alert("पेमेंट शुरू नहीं हो सका: " + (err?.message || "Unknown error"));
-      }
+      openRazorpayCheckout({ refOrderId: o.order_code || o.id, orderId: o.id, total: Number(o.total || o.amount || 0), addr });
     };
 
     function extractOrderMeta(o) { const first = (o.items || [])[0] || {}, dm = first.delivery_meta || {}; return { name: o.customer_name || dm.name || o.customer_email || "-", phone: o.customer_phone || dm.phone || "-", altPhone: o.customer_alt_phone || dm.alt_phone || "-", district: dm.district || "-", pincode: o.customer_pincode || dm.pincode || "-", address: o.customer_address || dm.address || "-", utr: o.customer_utr || o.razorpay_payment_id || first.razorpay_payment_id || "-" }; }
@@ -2956,11 +2945,7 @@ try {
     window.printInvoiceBox = (boxId) => {
       const box = $(boxId); if (!box || !box.innerHTML.trim()) return;
       const sheet = box.querySelector(".invoice-sheet") || box, w = window.open("", "_blank", "width=820,height=900");
-      if (w) { const clone = sheet.cloneNode(true); clone.querySelectorAll(".no-print").forEach((el) => el.remove()); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;margin:18px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;}img{max-width:44px;max-height:44px;object-fit:cover;border-radius:6px;}
-
-
-
-</style></head><body>${clone.outerHTML}</body></html>`); w.document.close(); w.onload = () => setTimeout(() => { w.print(); w.close(); }, 250); return; }
+      if (w) { const clone = sheet.cloneNode(true); clone.querySelectorAll(".no-print").forEach((el) => el.remove()); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;margin:18px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;}img{max-width:44px;max-height:44px;object-fit:cover;border-radius:6px;}</style></head><body>${clone.outerHTML}</body></html>`); w.document.close(); w.onload = () => setTimeout(() => { w.print(); w.close(); }, 250); return; }
       sheet.classList.add("print-invoice-only"); window.print(); sheet.classList.remove("print-invoice-only");
     };
     window.openInvoice = (orderId, targetId, sellerOnly = false) => {
