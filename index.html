@@ -2424,40 +2424,95 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       cart = []; saveCart(); return { inv, orderId: insertedOrder?.id || null };
     }
 
-    function openRazorpayCheckout({ refOrderId, orderId = null, total, addr }) {
+    async function requestRazorpayOrder(orderCode) {
+      const { data, error } = await sb.functions.invoke("create-razorpay-order", {
+        body: { order_code: orderCode }
+      });
+      if (error) {
+        let detail = error.message || "Payment order could not be created";
+        try {
+          const payload = await error.context?.json?.();
+          if (payload?.error) detail = payload.error;
+        } catch {}
+        throw new Error(detail);
+      }
+      if (!data?.razorpay_order_id || !data?.key_id || !Number(data?.amount)) {
+        throw new Error(data?.error || "Razorpay order response is incomplete");
+      }
+      return data;
+    }
+
+    async function waitForWebhookPayment(orderId, paymentId, attempts = 30) {
+      for (let i = 0; i < attempts; i++) {
+        const { data, error } = await sb.from("orders")
+          .select("id, payment_status, status, razorpay_payment_id, invoice_number, total, items, seller_id, order_placed")
+          .eq("id", orderId)
+          .eq("customer_id", currentUser.id)
+          .maybeSingle();
+        if (error) throw new Error("Payment confirmation status could not be checked: " + error.message);
+        if (data) {
+          const state = String(data.payment_status || "").toLowerCase();
+          if (["razorpay_paid", "paid", "captured", "settled"].includes(state)) {
+            if (data.razorpay_payment_id && data.razorpay_payment_id !== paymentId) {
+              throw new Error("Payment ID does not match the confirmed order. Please contact support.");
+            }
+            return data;
+          }
+          if (state === "failed") throw new Error("Razorpay ने भुगतान असफल बताया है। कृपया दोबारा प्रयास करें।");
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      return null;
+    }
+
+    function openRazorpayCheckout({ refOrderId, orderId, addr, razorpayOrder }) {
       const m = $("payment-msg");
       const rzp = new window.Razorpay({
-        key: RAZORPAY_KEY_ID, amount: Math.round(Number(total || 0) * 100), currency: "INR", name: ADMIN_PAYEE_NAME, description: `Order ${refOrderId}`,
-        notes: { order_id: refOrderId, order_ref: refOrderId, customer_email: currentUser.email || "", pincode: addr.pincode || "", webhook_target: RAZORPAY_WEBHOOK_URL },
+        key: razorpayOrder.key_id,
+        order_id: razorpayOrder.razorpay_order_id,
+        amount: Number(razorpayOrder.amount),
+        currency: razorpayOrder.currency || "INR",
+        name: ADMIN_PAYEE_NAME,
+        description: `Order ${refOrderId}`,
+        notes: { order_id: refOrderId, order_ref: refOrderId, customer_email: currentUser.email || "", pincode: addr.pincode || "" },
         prefill: { name: addr.name || "", contact: addr.phone || "", email: currentUser.email || "" },
         handler: async function (response) {
           try {
-            const payId = response.razorpay_payment_id || refOrderId;
-            const res = await finalizeOrderRecord({ refOrderId, orderId, paymentRef: payId });
+            if (!response?.razorpay_payment_id || response.razorpay_order_id !== razorpayOrder.razorpay_order_id) {
+              throw new Error("Razorpay response could not be matched to this order.");
+            }
             m.classList.remove("hidden");
-            if (res.error) { m.className = "msg err"; m.textContent = res.error.message; return; }
-            m.className = "msg ok"; m.textContent = `Razorpay Payment Paid (${payId})! Invoice: ${res.inv} — ऑर्डर Ordered हो गया है; सेलर कन्फ़र्म करने के बाद ट्रैकिंग दिखेगी।`;
-            await loadProducts(); showView("orders");
-          } finally { unlockPaymentButton(); }
+            m.className = "msg";
+            m.textContent = "भुगतान प्राप्त हुआ। सर्वर से पुष्टि की जा रही है…";
+            const confirmed = await waitForWebhookPayment(orderId, response.razorpay_payment_id);
+            if (!confirmed) {
+              m.className = "msg";
+              m.textContent = "भुगतान Razorpay से प्राप्त हुआ है, लेकिन सर्वर पुष्टि अभी बाकी है। कृपया दोबारा भुगतान न करें। कुछ देर बाद My Orders रिफ्रेश करें।";
+              return;
+            }
+            cart = []; saveCart();
+            m.className = "msg ok";
+            m.textContent = `भुगतान सर्वर से सत्यापित हो गया। ऑर्डर ${refOrderId} सफल है।`;
+            await loadProducts();
+            showView("orders");
+          } catch (err) {
+            m.classList.remove("hidden");
+            m.className = "msg err";
+            m.textContent = err?.message || "भुगतान की पुष्टि नहीं हो सकी। कृपया My Orders जाँचें; दोबारा भुगतान न करें।";
+          } finally {
+            unlockPaymentButton();
+          }
         },
         modal: {
           ondismiss: function () {
             unlockPaymentButton();
             m.classList.remove("hidden"); m.className = "msg err";
-            m.textContent = "पेमेंट रद्द कर दिया गया। यह अधूरा अटेम्प्ट 'मेरे ऑर्डर्स' में नहीं दिखेगा।";
+            m.textContent = "पेमेंट विंडो बंद हुई। यदि भुगतान कट गया हो तो My Orders में सर्वर पुष्टि जाँचें; तुरंत दोबारा भुगतान न करें।";
           }
         }
       });
-      rzp.on("payment.failed", async function (resp) {
+      rzp.on("payment.failed", function (resp) {
         unlockPaymentButton();
-        if (orderId) {
-          try {
-            await sb.from("orders")
-              .update({ payment_status: "failed" })
-              .eq("id", orderId)
-              .eq("payment_status", "initiated");
-          } catch {}
-        }
         m.classList.remove("hidden"); m.className = "msg err";
         m.textContent = "Razorpay Payment Failed: " + (resp?.error?.description || "Try again") + " — कृपया दोबारा कोशिश करें।";
       });
@@ -2474,14 +2529,24 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       if (typeof window.Razorpay !== "function") { m.classList.remove("hidden"); m.className = "msg err"; m.textContent = "Razorpay SDK लोड नहीं हुआ।"; return; }
       paymentBusy = true; btn.disabled = true;
       const refOrderId = "HB_RZP_" + Date.now();
-      const pendingRes = await createPendingOrderRecord(refOrderId);
-      if (pendingRes.error) { unlockPaymentButton(); m.classList.remove("hidden"); m.className = "msg err"; m.textContent = "Pending order सेव नहीं हो सका: " + pendingRes.error.message; return; }
-      openRazorpayCheckout({ refOrderId, orderId: pendingRes.order?.id || null, total, addr });
+      try {
+        const pendingRes = await createPendingOrderRecord(refOrderId);
+        if (pendingRes.error || !pendingRes.order?.id) throw new Error(pendingRes.error?.message || "Pending order सेव नहीं हो सका।");
+        const razorpayOrder = await requestRazorpayOrder(refOrderId);
+        openRazorpayCheckout({ refOrderId, orderId: pendingRes.order.id, addr, razorpayOrder });
+      } catch (err) {
+        unlockPaymentButton();
+        m.classList.remove("hidden"); m.className = "msg err";
+        m.textContent = "पेमेंट शुरू नहीं हो सका: " + (err?.message || "Unknown error");
+      }
     };
 
-    window.retryPendingOrderPayment = (orderId) => {
+    window.retryPendingOrderPayment = async (orderId) => {
       const o = allOrders.find((x) => x.id === orderId);
-      if (!o || !currentUser || typeof window.Razorpay !== "function") return alert("Razorpay SDK लोड नहीं हुआ।");
+      if (!o || !currentUser || typeof window.Razorpay !== "function") return alert("ऑर्डर या Razorpay SDK उपलब्ध नहीं है।");
+      if (String(o.payment_status || "").toLowerCase() !== "initiated" || String(o.status || "").toLowerCase() !== "pending_payment") {
+        return alert("यह ऑर्डर अभी दोबारा भुगतान के लिए उपलब्ध नहीं है।");
+      }
       const first = (o.items || [])[0] || {};
       const dm = first.delivery_meta || {};
       const addr = {
@@ -2495,7 +2560,13 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       };
       paymentBusy = true;
       if ($("pay-razorpay-btn")) $("pay-razorpay-btn").disabled = true;
-      openRazorpayCheckout({ refOrderId: o.order_code || o.id, orderId: o.id, total: Number(o.total || o.amount || 0), addr });
+      try {
+        const razorpayOrder = await requestRazorpayOrder(o.order_code);
+        openRazorpayCheckout({ refOrderId: o.order_code, orderId: o.id, addr, razorpayOrder });
+      } catch (err) {
+        unlockPaymentButton();
+        alert("पेमेंट शुरू नहीं हो सका: " + (err?.message || "Unknown error"));
+      }
     };
 
     function extractOrderMeta(o) { const first = (o.items || [])[0] || {}, dm = first.delivery_meta || {}; return { name: o.customer_name || dm.name || o.customer_email || "-", phone: o.customer_phone || dm.phone || "-", altPhone: o.customer_alt_phone || dm.alt_phone || "-", district: dm.district || "-", pincode: o.customer_pincode || dm.pincode || "-", address: o.customer_address || dm.address || "-", utr: o.customer_utr || o.razorpay_payment_id || first.razorpay_payment_id || "-" }; }
