@@ -35,7 +35,7 @@
     .search-go { border-radius: 0; background: var(--gold); color: var(--ink); font-weight: 800; padding: 0 14px; font-size: 13px; }
     .search-go:hover { background: var(--amazon-orange); }
     .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .desktop-nav { display: none; align-items: center; gap: 6px; }
+    .desktop-nav { display: none; align-items: center; gap: 6px; flex-wrap: nowrap; }
     .user-chip {
       background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22);
       padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
@@ -422,6 +422,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   overflow: visible !important;
 }
 
+.pin-status-strip { display: none !important; }
 #buyer-pincode-bar {
   background: linear-gradient(90deg, #1b2531 0%, #232f3e 100%) !important;
   min-height: 36px !important;
@@ -821,7 +822,6 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
           </div>
           <span id="user-email-badge" class="user-chip hidden"></span>
           <button id="nav-orders" class="btn-white hidden" type="button" data-i18n="my_orders">मेरे ऑर्डर्स</button>
-          
           <button id="nav-seller" class="btn-white hidden" type="button" data-i18n="seller_dash">सेलर डैशबोर्ड</button>
           <button id="nav-delivery" class="btn-white hidden" type="button" data-i18n="delivery_app">डिलीवरी बॉय ऐप</button>
           <button id="nav-admin" class="btn-white hidden" type="button"><span data-i18n="admin_ctrl">एडमिन कंट्रोल</span> <span id="pending-badge" class="badge hidden">0</span></button>
@@ -1271,7 +1271,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
           <button id="drawer-login-btn" class="btn-amz" type="button" data-i18n="login">लॉगिन</button>
           <button id="drawer-orders-btn" class="btn-white hidden" type="button" data-i18n="my_orders">मेरे ऑर्डर्स</button>
-          <button id="drawer-seller-reg-btn" class="drawer-nav-btn hidden" type="button" data-i18n="seller_reg">सेलर रजिस्ट्रेशन</button>
+          <button id="drawer-seller-reg-btn" class="drawer-nav-btn hidden" type="button"><span data-i18n="seller_reg">सेलर रजिस्ट्रेशन</span><span class="badge">Seller</span></button>
           <button id="drawer-banner-btn" class="btn-ok hidden" type="button">बैनर लगाएं (Banner)</button>
           <button id="drawer-logout-btn" class="btn-danger hidden" type="button" data-i18n="logout">लॉगआउट</button>
         </div>
@@ -2329,13 +2329,13 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       $("search-wrap").classList.toggle("hidden", staff); $("sub-cat-nav").classList.toggle("hidden", staff); $("nav-cart").classList.toggle("hidden", staff);
       $("open-login").classList.toggle("hidden", loggedIn); $("logout-btn").classList.toggle("hidden", !loggedIn);
       $("user-email-badge").classList.toggle("hidden", !loggedIn); $("user-email-badge").textContent = loggedIn ? emailText : "";
-      $("nav-orders").classList.toggle("hidden", !loggedIn || staff);
+      $("nav-orders").classList.toggle("hidden", !loggedIn || staff); $("nav-seller-reg").classList.toggle("hidden", !loggedIn || staff);
       $("nav-seller").classList.toggle("hidden", !isSellerUser()); $("nav-delivery").classList.toggle("hidden", !isDeliveryUser()); $("nav-admin").classList.toggle("hidden", !isAdminUser());
       $("drawer-user-email").textContent = loggedIn ? emailText : "Guest";
       $("drawer-login-btn").classList.toggle("hidden", loggedIn); $("drawer-logout-btn").classList.toggle("hidden", !loggedIn);
-      $("drawer-orders-btn").classList.toggle("hidden", !loggedIn || staff); $("drawer-seller-reg-btn").classList.toggle("hidden", !loggedIn || staff);
+      $("drawer-orders-btn").classList.toggle("hidden", !loggedIn || staff); $("drawer-seller-reg-btn").classList.toggle("hidden", !loggedIn || staff || Boolean(sellerProfile));
       $("drawer-banner-btn").classList.toggle("hidden", !(isSellerUser() || isAdminUser()));
-      $("drawer-role-links").classList.toggle("hidden", !(loggedIn && !isDeliveryUser()));
+      $("drawer-role-links").classList.toggle("hidden", !(isAdminUser() || isSellerUser() || (loggedIn && !staff && !sellerProfile)));
       $("drawer-admin-delivery-mode-btn").classList.toggle("hidden", !isAdminUser());
       $("drawer-admin-cats-btn").classList.toggle("hidden", !isAdminUser());
       $("drawer-admin-payouts-btn").classList.toggle("hidden", !isAdminUser());
