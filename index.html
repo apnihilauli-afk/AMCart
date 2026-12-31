@@ -1290,7 +1290,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         <div><strong>Address:</strong> Maurawan Road, Hilauli, Unnao, UP 209821</div>
       </div>
       <details class="policy-acc" open><summary>Shipping &amp; Delivery Policy</summary><div class="p-body">Delivery across Hilauli, Unnao (PIN 209821) and serviceable UP locations. Prepaid orders are processed after Razorpay confirmation.</div></details>
-      <details class="policy-acc"><summary>Cancellation &amp; 7-Day Return Policy</summary><div class="p-body">Cancellation is allowed before dispatch. Eligible products qualify for a 7-day return in original packaging.</div></details>
+      <details class="policy-acc" open><summary>Cancellation &amp; 7-Day Brand Return Warranty Policy</summary><div class="p-body"><p style="margin:0 0 6px;"><strong>7-Day Brand Return Warranty:</strong> ऑर्डर डिस्पैच होने से पहले कैंसिलेशन संभव है। यदि किसी ब्रांडेड/कंपनी प्रोडक्ट पर 7-Day Brand Return Warranty लागू है, तो शर्तों के अनुसार रिटर्न रिक्वेस्ट पर विचार/एक्सेप्ट किया जाएगा; अन्यथा (वारंटी अवधि समाप्त होने, सील/बॉक्स/सीरियल नंबर क्षतिग्रस्त होने या नीति से बाहर होने पर) रिटर्न रिजेक्ट कर दिया जाएगा और उसका स्पष्ट कारण बताया जाएगा।</p><p style="margin:0 0 6px;"><strong>होम सर्विस व ब्रांड सपोर्ट वारंटी:</strong> यदि प्रोडक्ट होम सर्विस वाला है, तो उसकी होम सर्विस वारंटी के तहत संबंधित कंपनी/ब्रांड का अधिकृत टेक्निशियन ग्राहक के घर या बताई गई साइट पर विजिट करके प्रोडक्ट की जाँच करेगा। जिस प्रोडक्ट की जितनी वारंटी कंपनी/ब्रांड द्वारा दी गई होगी, उतनी ही ब्रांड सपोर्ट वारंटी दिलाई जाएगी।</p><p style="margin:0 0 6px;"><strong>No Refund Policy:</strong> इस प्लेटफ़ॉर्म और विक्रेताओं की नीति के अनुसार किसी भी प्रकार का सीधा कैश/रिफंड (Refund) नहीं होगा; केवल लागू ब्रांड वारंटी/सर्विस/रिप्लेसमेंट नियम ही मान्य होंगे।</p><p style="margin:0 0 6px;"><strong>No Guarantee / No Warranty Products:</strong> जिन उत्पादों की कोई गारंटी या वारंटी नहीं होती, उन्हें डिलीवरी के समय ही डिलीवरी बॉय के सामने खोलकर/जाँचकर चेक कर लें। पूरी तरह संतुष्ट होने पर ही डिलीवरी OTP दें; डिलीवरी के समय OTP के साथ प्रोडक्ट डिलीवर्ड की फ़ोटो भी अपलोड की जाती है।</p><p style="margin:0;"><strong>दायित्व की सीमा (Legal Disclaimer):</strong> डिलीवरी व OTP/फ़ोटो सत्यापन के बाद, तथा वारंटी/गैर-वारंटी उत्पादों के संबंध में, किसी भी दुकानदार (Seller) या AMCart वेबसाइट के विरुद्ध किसी भी प्रकार की अतिरिक्त जिम्मेदारी या कानूनी कार्यवाही मान्य नहीं होगी; सभी तकनीकी/वारंटी दावे संबंधित ब्रांड की शर्तों के अधीन रहेंगे।</p></div></details>
       <details class="policy-acc"><summary>Refund &amp; Privacy Policy</summary><div class="p-body">Refunds are returned to the original Razorpay payment source within 5–7 business days.</div></details>
     </div>
     <div class="policy-drawer-foot">App developed by NEW RK ELECTRONICS HILAULI</div>
@@ -2284,6 +2284,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
 
     function showView(name) {
       if (isAdminUser() && ["store", "cart", "payment", "orders", "seller-reg", "delivery"].includes(name)) name = "admin";
+      if (sellerProfile?.disabled && name === "seller") { currentRole = "customer"; name = "store"; }
       if (isSellerUser() && ["store", "cart", "payment", "orders", "admin", "delivery"].includes(name)) name = "seller";
       if (isDeliveryUser() && ["store", "cart", "payment", "orders", "admin", "seller", "seller-reg"].includes(name)) name = "delivery";
       ["store", "cart", "payment", "orders", "seller-reg", "seller", "delivery", "admin"].forEach((v) => $("view-" + v).classList.toggle("hidden", v !== name));
@@ -2307,7 +2308,11 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       if (!currentUser) return;
       try { const { data: p } = await sb.from("profiles").select("role").eq("id", currentUser.id).maybeSingle(); if (["admin", "seller", "delivery"].includes(p?.role)) currentRole = p.role; } catch {}
       try { const { data: sp } = await sb.from("seller_profiles").select("*").eq("user_id", currentUser.id).maybeSingle(); sellerProfile = sp || null; } catch {}
-      if (currentRole === "customer" && sellerProfile?.status === "approved" && !sellerProfile?.disabled) currentRole = "seller";
+      if (sellerProfile?.disabled) {
+        currentRole = "customer";
+      } else if (sellerProfile?.status === "approved" && !sellerProfile?.disabled) {
+        currentRole = "seller";
+      }
       if (currentRole === "customer" && currentUser.email) {
         try { const { data: db } = await sb.from("delivery_boys").select("*").ilike("email", currentUser.email.trim()).maybeSingle(); if (db && db.active !== false) { deliveryProfile = db; currentRole = "delivery"; } } catch {}
       }
@@ -2344,7 +2349,8 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       disabledSellerIds = new Set(
         sellers
           .filter((s) => Boolean(s.disabled) || s.status === "rejected")
-          .flatMap((s) => [s.user_id, s.id, s.seller_id])
+          .flatMap((s) => [s.user_id, s.id, s.seller_id, s.email])
+          .map(normalizeIdKey)
           .filter(Boolean)
       );
       syncProductDatalist();
@@ -2372,7 +2378,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       const qVal = $("search-input").value.trim().toLowerCase(), showTest = $("show-test-toggle")?.checked;
       const disabledCats = new Set(getCategories().filter((c) => c.enabled === false || c.status === "rejected").map((c) => (c.name || "").toLowerCase()));
       const rows = allProducts.filter((p) => {
-        if (p.seller_id && (disabledSellerIds.has(p.seller_id) || [...disabledSellerIds].some((id) => normalizeIdKey(id) === normalizeIdKey(p.seller_id)))) return false;
+        if (p.seller_id && disabledSellerIds.has(normalizeIdKey(p.seller_id))) return false;
         if (buyerAreaPincode) {
           const seller = allSellers.find((sp) => [sp.user_id, sp.id, sp.seller_id].filter(Boolean).some((sid) => normalizeIdKey(sid) === normalizeIdKey(p.seller_id)));
           if (!seller || String(seller.pincode || "").replace(/[^0-9]/g, "") !== buyerAreaPincode || seller.status !== "approved" || seller.disabled) return false;
@@ -3454,7 +3460,17 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
     function renderAdminApprovals() { const pendingList = allSellers.filter((s) => (s.status || "pending") === "pending" && (adminSellerTypeFilter === "ALL" || (s.shop_type || "electronics").toLowerCase() === adminSellerTypeFilter)), area = $("admin-approvals-area"); if (!area) return; if (!pendingList.length) { area.innerHTML = ""; return; } area.innerHTML = `<table><thead><tr><th>Shop / Owner</th><th>Shop Type</th><th>Email / Phone</th><th>GST</th><th>Actions</th></tr></thead><tbody>` + pendingList.map((s) => { const stype = (s.shop_type || "electronics").toLowerCase(); return `<tr><td><strong>${escapeHtml(s.shop_name || "-")}</strong><br/><span style="font-size:11.5px;color:var(--muted);">${escapeHtml(s.owner_name || "-")}</span></td><td><span class="badge">${escapeHtml(SHOP_TYPE_LABELS[stype] || stype)}</span></td><td>${escapeHtml(s.email || "-")}<br/><span style="font-size:11.5px;color:var(--muted);">${escapeHtml(s.phone || "-")}</span></td><td>${escapeHtml(s.gst_number || "-")}</td><td style="display:flex;gap:5px;flex-wrap:wrap;"><button class="btn-ok btn-sm" type="button" onclick="setSellerStatus('${escapeAttr(s.user_id)}','approved',false)">Approve</button><button class="btn-danger btn-sm" type="button" onclick="setSellerStatus('${escapeAttr(s.user_id)}','rejected',true)">Reject</button></td></tr>`; }).join("") + `</tbody></table>`; }
     function renderAdminApprovedSellers() { const approvedList = allSellers.filter((s) => s.status === "approved"), area = $("admin-stock-matrix-area"); if (!area) return; if (!approvedList.length) { area.innerHTML = `<div class="warn-bar">अभी कोई अप्रूव्ड सेलर नहीं है।</div>`; return; } area.innerHTML = `<table><thead><tr><th>Seller / Shop</th><th>Shop Type</th><th>Email / Phone</th><th>State</th><th>Action</th></tr></thead><tbody>` + approvedList.map((s) => { const isDisabled = Boolean(s.disabled), stype = (s.shop_type || "electronics").toLowerCase(); return `<tr><td><strong>${escapeHtml(s.shop_name || "-")}</strong><br/><span style="font-size:11.5px;color:var(--muted);">${escapeHtml(s.owner_name || "-")}</span></td><td><span class="badge">${escapeHtml(SHOP_TYPE_LABELS[stype] || stype)}</span></td><td>${escapeHtml(s.email || "-")}<br/><span style="font-size:11.5px;color:var(--muted);">${escapeHtml(s.phone || "-")}</span></td><td><span class="badge" style="background:${isDisabled ? "#fee2e2" : "#dcfce7"};color:#0f1111;">${isDisabled ? "DISABLED" : "ENABLED"}</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="${isDisabled ? "btn-ok" : "btn-danger"} btn-sm" type="button" onclick="toggleSellerDisabled('${escapeAttr(s.user_id)}',${!isDisabled})">${isDisabled ? "Enable" : "Disable"}</button><button type="button" class="btn-danger btn-sm delete-seller-btn" data-seller-id="${escapeAttr(s.id)}" data-shop-name="${escapeAttr(s.shop_name || "")}">Delete</button></div></td></tr>`; }).join("") + `</tbody></table>`; }
     window.setSellerStatus = async (userId, status, rejectRoleDowngrade) => { const res = await runDbAction(sb.from("seller_profiles").update({ status, verified: status === "approved", disabled: false }).eq("user_id", userId), `सेलर स्टेटस ${status} अपडेट हो गया।`); if (!res.ok) return; try { await sb.from("profiles").update({ role: rejectRoleDowngrade ? "customer" : "seller" }).eq("id", userId); } catch {} await loadAdmin(); };
-    window.toggleSellerDisabled = async (userId, disabled) => { const res = await runDbAction(sb.from("seller_profiles").update({ disabled, verified: !disabled }).eq("user_id", userId), disabled ? "सेलर Disabled हो गया।" : "सेलर Enabled हो गया।"); if (!res.ok) return; try { await sb.from("profiles").update({ role: disabled ? "customer" : "seller" }).eq("id", userId); } catch {} await loadProducts(); await loadAdmin(); };
+    window.toggleSellerDisabled = async (userId, disabled) => {
+      const res = await runDbAction(
+        sb.from("seller_profiles").update({ disabled, verified: !disabled }).eq("user_id", userId),
+        disabled ? "सेलर Disabled हो गया — प्रोडक्ट्स छिपा दिए गए और बायर डैशबोर्ड सक्रिय है।" : "सेलर Enabled हो गया — सभी प्रोडक्ट्स लाइव हैं और सेलर डैशबोर्ड सक्रिय है।"
+      );
+      if (!res.ok) return;
+      try { await sb.from("profiles").update({ role: disabled ? "customer" : "seller" }).eq("id", userId); } catch {}
+      try { await sb.from("products").update({ is_active: !disabled }).eq("seller_id", userId); } catch {}
+      await loadProducts();
+      await loadAdmin();
+    };
     function renderAdminDeliveryBoys() { $("admin-delivery-boys-area").innerHTML = !deliveryBoys.length ? `<div class="warn-bar">अभी कोई डिलीवरी बॉय नहीं जोड़ा गया है।</div>` : `<table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Zone</th><th>State</th><th>Actions</th></tr></thead><tbody>` + deliveryBoys.map((d) => { const active = d.active !== false; return `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${escapeHtml(d.email)}</td><td>${escapeHtml(d.phone || "-")}</td><td>${escapeHtml(d.zone || "-")}</td><td><span class="badge" style="background:${active ? "#dcfce7" : "#fee2e2"};color:#0f1111;">${active ? "ENABLED" : "DISABLED"}</span></td><td style="display:flex;gap:5px;flex-wrap:wrap;"><button class="btn-muted btn-sm" type="button" onclick="toggleDeliveryBoy('${escapeAttr(d.id)}',${!active})">${active ? "Disable" : "Enable"}</button><button class="btn-danger btn-sm" type="button" onclick="deleteDeliveryBoy('${escapeAttr(d.id)}')">Delete</button></td></tr>`; }).join("") + `</tbody></table>`; }
     $("add-delivery-boy-btn").onclick = async () => { const name = $("db-name").value.trim(), email = $("db-email").value.trim(), phone = $("db-phone").value.trim(), zone = $("db-zone").value.trim(); if (!name || !email) return alert("नाम और ईमेल ज़रूरी है।"); const res = await runDbAction(sb.from("delivery_boys").insert({ name, email, phone, zone, active: true }), "डिलीवरी बॉय जुड़ गया है!"); if (res.ok) { $("db-name").value = ""; $("db-email").value = ""; $("db-phone").value = ""; $("db-zone").value = ""; await loadAdmin(); } };
     window.toggleDeliveryBoy = async (id, active) => { const res = await runDbAction(sb.from("delivery_boys").update({ active }).eq("id", id), active ? "डिलीवरी बॉय Enabled है।" : "डिलीवरी बॉय Disabled है।"); if (res.ok) await loadAdmin(); };
@@ -3597,10 +3613,39 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
       if (session?.user) { await loadContext(session.user); await syncNavAndBanner(); applySlimBanner(); if (event === "SIGNED_IN") await redirectToRoleHome(); }
     });
 
+
+    let sellerStatusChannel = null;
+    function setupSellerRealtimeSync() {
+      if (!currentUser || sellerStatusChannel) return;
+      try {
+        sellerStatusChannel = sb
+          .channel("seller-status-" + currentUser.id)
+          .on("postgres_changes", { event: "*", schema: "public", table: "seller_profiles", filter: "user_id=eq." + currentUser.id }, async (payload) => {
+            const nextRow = payload?.new || null;
+            if (!nextRow) return;
+            sellerProfile = nextRow;
+            const wasRole = currentRole;
+            if (nextRow.disabled) {
+              currentRole = "customer";
+              await syncNavAndBanner();
+              await loadProducts();
+              showView("store");
+            } else if (nextRow.status === "approved") {
+              currentRole = "seller";
+              await syncNavAndBanner();
+              await loadProducts();
+              if (wasRole !== "seller") showView("seller");
+              else await renderSellerDashboard();
+            }
+          })
+          .subscribe();
+      } catch {}
+    }
+
     (async () => {
       applyTranslations(); syncCartBadge(); renderAddressBookUI(false); applySlimBanner();
       const { data: { session } } = await sb.auth.getSession();
-      await loadContext(session?.user || null); await syncNavAndBanner(); applySlimBanner();
+      await loadContext(session?.user || null); await syncNavAndBanner(); applySlimBanner(); setupSellerRealtimeSync();
       await Promise.all([loadProducts(), syncCategoriesFromDb()]);
       if (isAdminUser()) showView("admin"); else if (isSellerUser()) showView("seller"); else if (isDeliveryUser()) showView("delivery"); else renderProducts();
     })();
