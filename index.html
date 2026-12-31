@@ -2798,11 +2798,29 @@ try {
     async function renderCustomerOrders() {
       const [orders, sellers] = await Promise.all([safeSelect("orders", (q) => q.eq("customer_id", currentUser.id).order("created_at", { ascending: false })), safeSelect("seller_profiles")]);
       allOrders = orders; allSellers = sellers;
-      const visibleOrders = allOrders.filter(isVisibleInMyOrders);
+       const paidProductIds = new Set(
+     orders
+       .filter((o) => {
+         const ps = String(o?.payment_status || "").toLowerCase();
+         const st = String(o?.status || "").toLowerCase();
+         return Boolean(o?.razorpay_payment_id || o?.customer_utr) ||
+           ["paid", "razorpay_paid", "captured", "settled"].includes(ps) ||
+           ["ordered", "confirmed", "placed", "out_for_delivery", "delivered"].includes(st);
+       })
+       .flatMap((o) => (o.items || []).map((it) => String(it?.id || "")))
+       .filter(Boolean)
+   );
+   if (paidProductIds.size && Array.isArray(cart) && cart.length) {
+     const nextCart = cart.filter((it) => !paidProductIds.has(String(it?.id || "")));
+     if (nextCart.length !== cart.length) { cart = nextCart; saveCart(); }
+   }
+
+  const visibleOrders = allOrders.filter(isVisibleInMyOrders);
       $("my-orders-area").innerHTML = !visibleOrders.length ? "No orders." : visibleOrders.map((o) => {
-        const meta = extractOrderMeta(o), isPendingPay = o.status === "pending_payment", confirmed = isOrderConfirmed(o), delivered = isOrderDelivered(o);
-        const otpReady = Boolean(o.delivery_accepted_by_boy && o.delivery_otp && !delivered), stage = getOrderStageLabel(o);
-        const isPaid = Boolean(o.razorpay_payment_id || o.customer_utr || ["paid", "razorpay_paid", "captured", "settled"].includes(String(o.payment_status || "").toLowerCase()));
+            const meta = extractOrderMeta(o), confirmed = isOrderConfirmed(o), delivered = isOrderDelivered(o);
+    const otpReady = Boolean(o.delivery_accepted_by_boy && o.delivery_otp && !delivered), stage = getOrderStageLabel(o);
+    const isPaid = Boolean(o.razorpay_payment_id || o.customer_utr || ["paid", "razorpay_paid", "captured", "settled"].includes(String(o.payment_status || "").toLowerCase()));
+    const isPendingPay = !isPaid && o.status === "pending_payment";
         const returnInfo = getReturnInfo(o);
         const isReturnRejected = ["rejected", "return_rejected", "declined"].includes(String(returnInfo.status || "").trim().toLowerCase());
         const stageBg = isPendingPay ? "#fef3c7" : delivered ? "#dcfce7" : (stage === "Out for Delivery" || stage === "Placed" || stage === "Confirmed") ? "#dbeafe" : "#e2e8f0";
@@ -3294,6 +3312,27 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
     $("add-delivery-boy-btn").onclick = async () => { const name = $("db-name").value.trim(), email = $("db-email").value.trim(), phone = $("db-phone").value.trim(), zone = $("db-zone").value.trim(); if (!name || !email) return alert("नाम और ईमेल ज़रूरी है।"); const res = await runDbAction(sb.from("delivery_boys").insert({ name, email, phone, zone, active: true }), "डिलीवरी बॉय जुड़ गया है!"); if (res.ok) { $("db-name").value = ""; $("db-email").value = ""; $("db-phone").value = ""; $("db-zone").value = ""; await loadAdmin(); } };
     window.toggleDeliveryBoy = async (id, active) => { const res = await runDbAction(sb.from("delivery_boys").update({ active }).eq("id", id), active ? "डिलीवरी बॉय Enabled है।" : "डिलीवरी बॉय Disabled है।"); if (res.ok) await loadAdmin(); };
     window.deleteDeliveryBoy = async (id) => { if (!confirm("क्या आप इस डिलीवरी बॉय को हटाना चाहते हैं?")) return; const res = await runDbAction(sb.from("delivery_boys").delete().eq("id", id), "डिलीवरी बॉय हट गया है।"); if (res.ok) await loadAdmin(); };
+    document.addEventListener("click", async (e) => {
+      const btn = e.target.closest?.(".delete-seller-btn");
+      if (!btn) return;
+      const sellerRowId = btn.dataset.sellerId || "";
+      const shopName = btn.dataset.shopName || "Seller";
+      const sellerObj = allSellers.find((s) => String(s.id) === String(sellerRowId) || String(s.user_id) === String(sellerRowId));
+      const sellerUserId = sellerObj?.user_id || sellerRowId;
+      if (!sellerUserId) return;
+      if (!confirm(`क्या आप "${shopName}" को डिलीट करना चाहते हैं? इसके प्रोडक्ट डिसेबल हो जाएंगे, पर पुराने ऑर्डर और पेआउट सुरक्षित रहेंगे।`)) return;
+      btn.disabled = true;
+      try {
+        const prodRes = await sb.from("products").update({ stock: 0, is_active: false }).eq("seller_id", sellerUserId);
+        if (prodRes.error) await sb.from("products").update({ stock: 0 }).eq("seller_id", sellerUserId);
+        try { await sb.from("profiles").update({ role: "customer" }).eq("id", sellerUserId); } catch {}
+        const delRes = await sb.from("seller_profiles").delete().eq("user_id", sellerUserId);
+        if (delRes.error) return void (await runDbAction(Promise.resolve(delRes), "", "admin-msg"));
+        await runDbAction(Promise.resolve({ error: null }), `"${shopName}" डिलीट हो गया और प्रोडक्ट डिसेबल कर दिए गए।`, "admin-msg");
+        await loadProducts();
+        await loadAdmin();
+      } finally { btn.disabled = false; }
+    });
 
     window.renderAdminLedgerAndFolders = () => {
       const daysVal = $("ledger-days-filter")?.value || "ALL", fromStr = $("admin-date-from")?.value || "", toStr = $("admin-date-to")?.value || "", sellerFilter = $("admin-seller-filter")?.value || "ALL";
@@ -4315,4 +4354,3 @@ window.addEventListener("load", () => {
 
 </body>
 </html>
- 
