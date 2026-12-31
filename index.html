@@ -703,62 +703,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   display: none !important;
 }
 
- 
-
-/* Desktop header visibility fix: keep Login, Cart and Menu fully visible */
-@media (min-width: 769px) {
-  .header-top {
-    flex-wrap: wrap !important;
-    justify-content: space-between !important;
-    overflow: visible !important;
-    row-gap: 8px !important;
-  }
-  .brand-wrap { flex: 0 0 auto !important; }
-  #search-wrap.header-search {
-    flex: 1 1 260px !important;
-    min-width: 180px !important;
-    max-width: 560px !important;
-    overflow: hidden !important;
-  }
-  #buyer-pincode-bar {
-    flex: 0 1 auto !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    overflow: visible !important;
-  }
-  .header-actions {
-    display: flex !important;
-    flex: 0 0 auto !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 6px !important;
-    min-width: max-content !important;
-    overflow: visible !important;
-  }
-  .desktop-nav {
-    display: flex !important;
-    flex: 0 1 auto !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 6px !important;
-    min-width: 0 !important;
-    overflow: visible !important;
-  }
-  #open-login, #logout-btn, #nav-cart, #open-policy-drawer {
-    flex: 0 0 auto !important;
-    white-space: nowrap !important;
-    visibility: visible;
-  }
-  #nav-cart, #open-policy-drawer {
-    min-height: 34px !important;
-    min-width: 42px !important;
-    justify-content: center !important;
-  }
-}
-
-</style>
+ </style>
 </head>
 <body>
   <header class="site-header">
@@ -2479,10 +2424,10 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       cart = []; saveCart(); return { inv, orderId: insertedOrder?.id || null };
     }
 
-    function openRazorpayCheckout({ refOrderId, orderId = null, razorpayOrderId, total, addr }) {
+    function openRazorpayCheckout({ refOrderId, orderId = null, total, addr }) {
       const m = $("payment-msg");
       const rzp = new window.Razorpay({
-        key: RAZORPAY_KEY_ID, order_id: razorpayOrderId, amount: Math.round(Number(total || 0) * 100), currency: "INR", name: ADMIN_PAYEE_NAME, description: `Order ${refOrderId}`,
+        key: RAZORPAY_KEY_ID, amount: Math.round(Number(total || 0) * 100), currency: "INR", name: ADMIN_PAYEE_NAME, description: `Order ${refOrderId}`,
         notes: { order_id: refOrderId, order_ref: refOrderId, customer_email: currentUser.email || "", pincode: addr.pincode || "", webhook_target: RAZORPAY_WEBHOOK_URL },
         prefill: { name: addr.name || "", contact: addr.phone || "", email: currentUser.email || "" },
         handler: async function (response) {
@@ -2531,17 +2476,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       const refOrderId = "HB_RZP_" + Date.now();
       const pendingRes = await createPendingOrderRecord(refOrderId);
       if (pendingRes.error) { unlockPaymentButton(); m.classList.remove("hidden"); m.className = "msg err"; m.textContent = "Pending order सेव नहीं हो सका: " + pendingRes.error.message; return; }
-      try {
-        const { data: orderData, error: orderError } = await sb.functions.invoke("create-razorpay-order", {
-          body: { order_id: pendingRes.order.id }
-        });
-        if (orderError || !orderData?.razorpay_order_id) throw new Error(orderData?.error || orderError?.message || "Razorpay Order create नहीं हुआ");
-        openRazorpayCheckout({ refOrderId, orderId: pendingRes.order.id, razorpayOrderId: orderData.razorpay_order_id, total: Number(orderData.amount || total), addr });
-      } catch (e) {
-        unlockPaymentButton();
-        m.classList.remove("hidden"); m.className = "msg err";
-        m.textContent = "पेमेंट शुरू नहीं हो सका: " + (e?.message || "Server error");
-      }
+      openRazorpayCheckout({ refOrderId, orderId: pendingRes.order?.id || null, total, addr });
     };
 
     window.retryPendingOrderPayment = (orderId) => {
@@ -2560,13 +2495,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       };
       paymentBusy = true;
       if ($("pay-razorpay-btn")) $("pay-razorpay-btn").disabled = true;
-      (async () => {
-        try {
-          const { data: orderData, error } = await sb.functions.invoke("create-razorpay-order", { body: { order_id: o.id } });
-          if (error || !orderData?.razorpay_order_id) throw new Error(orderData?.error || error?.message || "Razorpay Order create नहीं हुआ");
-          openRazorpayCheckout({ refOrderId: o.order_code || o.id, orderId: o.id, razorpayOrderId: orderData.razorpay_order_id, total: Number(orderData.amount || o.total || o.amount || 0), addr });
-        } catch (e) { unlockPaymentButton(); alert("पेमेंट शुरू नहीं हो सका: " + (e?.message || "Server error")); }
-      })();
+      openRazorpayCheckout({ refOrderId: o.order_code || o.id, orderId: o.id, total: Number(o.total || o.amount || 0), addr });
     };
 
     function extractOrderMeta(o) { const first = (o.items || [])[0] || {}, dm = first.delivery_meta || {}; return { name: o.customer_name || dm.name || o.customer_email || "-", phone: o.customer_phone || dm.phone || "-", altPhone: o.customer_alt_phone || dm.alt_phone || "-", district: dm.district || "-", pincode: o.customer_pincode || dm.pincode || "-", address: o.customer_address || dm.address || "-", utr: o.customer_utr || o.razorpay_payment_id || first.razorpay_payment_id || "-" }; }
@@ -4339,7 +4268,51 @@ document.addEventListener("DOMContentLoaded", () => {
   // Expose helper so checkout/payment callback can call it directly
   window.deductSellerInventoryOnOrder = applyStockDeduction;
 })();
+async function syncCartWithPaidOrders(userEmail, pendingRazorpayOrderId) {
+  const client =
+    typeof supabaseClient !== "undefined"
+      ? supabaseClient
+      : window.supabaseClient || window.sb || window.supabase;
+  if (!client || !userEmail) return;
+
+  const { data: paidOrders, error } = await client
+    .from("orders")
+    .select("id, razorpay_order_id, payment_status, status")
+    .eq("user_email", userEmail)
+    .in("payment_status", ["razorpay_paid", "paid", "captured", "settled"]);
+
+  if (error || !Array.isArray(paidOrders) || paidOrders.length === 0) return;
+
+  const matched = pendingRazorpayOrderId
+    ? paidOrders.some((o) => o.razorpay_order_id === pendingRazorpayOrderId)
+    : true;
+
+  if (!matched) return;
+
+  window.cart = [];
+  [
+    "amcart_cart",
+    "hilauli_cart",
+    "cart",
+    "pending_razorpay_order_id",
+    "pending_order_id",
+  ].forEach((k) => localStorage.removeItem(k));
+
+  if (typeof renderCartBadge === "function") renderCartBadge(0);
+  if (typeof renderCart === "function") renderCart();
+  if (typeof loadMyOrders === "function") loadMyOrders();
+}
+
+window.addEventListener("load", () => {
+  const currentUserEmail =
+    window.currentUser?.email || localStorage.getItem("user_email") || "";
+  const pendingRzpOrderId =
+    localStorage.getItem("pending_razorpay_order_id") || "";
+  syncCartWithPaidOrders(currentUserEmail, pendingRzpOrderId);
+});
+
 </script>
 
 </body>
 </html>
+ 
