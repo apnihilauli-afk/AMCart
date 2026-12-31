@@ -777,6 +777,29 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   }
 }
 
+
+/* Hide pincode status text ("सभी क्षेत्रों के प्रोडक्ट") & keep desktop header clean */
+#buyer-pincode-status,
+.pin-status-strip {
+  display: none !important;
+}
+@media (min-width: 769px) {
+  .desktop-nav #nav-seller-reg {
+    display: none !important;
+  }
+  .header-actions {
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+  }
+  .desktop-nav .btn-white,
+  .desktop-nav .btn-amz,
+  .desktop-nav .btn-danger {
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+}
+
  </style>
 </head>
 <body>
@@ -1281,6 +1304,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         <button id="drawer-admin-cats-btn" class="drawer-nav-btn hidden" type="button" onclick="openAdminCategoriesFromDrawer()"><span>🗂️ कैटेगरी मैनेजमेंट</span><span class="badge">Admin</span></button>
         <button id="drawer-admin-payouts-btn" class="drawer-nav-btn hidden" type="button" onclick="openAdminPayoutsFromDrawer()"><span>💳 पे-आउट डिटेल (1-साल / UTR)</span><span class="badge">Admin</span></button>
         <button id="drawer-seller-payouts-btn" class="drawer-nav-btn hidden" type="button" onclick="openSellerPayoutsFromDrawer()"><span>💳 मेरा पे-आउट डिटेल (UTR)</span><span class="badge">Seller</span></button>
+        <button id="drawer-seller-reg-menu-btn" class="drawer-nav-btn" type="button" onclick="setPolicyDrawer(false); if (!currentUser) { pendingAuthAction = () => showView('seller-reg'); $('login-modal').classList.remove('hidden'); } else { showView('seller-reg'); }"><span data-i18n="seller_reg">सेलर रजिस्ट्रेशन</span><span class="badge">Seller</span></button>
                 <button id="drawer-admin-districts-btn" class="drawer-nav-btn hidden" type="button" onclick="openAdminDistrictsFromDrawer()"><span>📍 डिलीवरी जिले (UP Districts)</span><span class="badge">Admin</span></button>
       </div>
       <div class="policy-contact-box">
@@ -2329,7 +2353,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       $("search-wrap").classList.toggle("hidden", staff); $("sub-cat-nav").classList.toggle("hidden", staff); $("nav-cart").classList.toggle("hidden", staff);
       $("open-login").classList.toggle("hidden", loggedIn); $("logout-btn").classList.toggle("hidden", !loggedIn);
       $("user-email-badge").classList.toggle("hidden", !loggedIn); $("user-email-badge").textContent = loggedIn ? emailText : "";
-      $("nav-orders").classList.toggle("hidden", !loggedIn || staff); $("nav-seller-reg").classList.toggle("hidden", !loggedIn || staff);
+      $("nav-orders").classList.toggle("hidden", !loggedIn || staff); $("nav-seller-reg").classList.add("hidden"); if ($("drawer-seller-reg-menu-btn")) $("drawer-seller-reg-menu-btn").classList.toggle("hidden", staff);
       $("nav-seller").classList.toggle("hidden", !isSellerUser()); $("nav-delivery").classList.toggle("hidden", !isDeliveryUser()); $("nav-admin").classList.toggle("hidden", !isAdminUser());
       $("drawer-user-email").textContent = loggedIn ? emailText : "Guest";
       $("drawer-login-btn").classList.toggle("hidden", loggedIn); $("drawer-logout-btn").classList.toggle("hidden", !loggedIn);
