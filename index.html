@@ -423,6 +423,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
 }
 
 .pin-status-strip { display: none !important; }
+#buyer-pincode-status { display: none !important; }
 #buyer-pincode-bar {
   background: linear-gradient(90deg, #1b2531 0%, #232f3e 100%) !important;
   min-height: 36px !important;
@@ -574,7 +575,8 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   }
 
   /* ---- 2) PINCODE BUTTON ONLY (COLLAPSED) ---- */
-  #buyer-pincode-bar {
+  #buyer-pincode-status { display: none !important; }
+#buyer-pincode-bar {
     flex: 0 0 auto !important;
     width: auto !important;
     min-height: 32px !important;
@@ -669,7 +671,8 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
 @media (min-width: 769px) {
   .site-header,
   .header-top,
-  #buyer-pincode-bar {
+  #buyer-pincode-status { display: none !important; }
+#buyer-pincode-bar {
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
@@ -2088,6 +2091,18 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       if ($("ret-dec-reason")) {
         $("ret-dec-reason").placeholder = currentLang === "en" ? "Enter the reason for accepting or rejecting the return..." : "रिटर्न स्वीकार या रिजेक्ट करने का कारण लिखें...";
       }
+      if ($("ret-dec-title")) {
+        const act = $("ret-dec-action")?.value || "approved";
+        $("ret-dec-title").textContent = currentLang === "en"
+          ? (act === "rejected" ? "Reject Return" : "Accept Return")
+          : (act === "rejected" ? "रिटर्न रिजेक्ट करें" : "रिटर्न एक्सेप्ट करें");
+      }
+      if ($("ret-dec-submit-btn")) {
+        const act = $("ret-dec-action")?.value || "approved";
+        $("ret-dec-submit-btn").textContent = currentLang === "en"
+          ? (act === "rejected" ? "Reject Return" : "Accept Return")
+          : (act === "rejected" ? "रिटर्न रिजेक्ट करें" : "रिटर्न एक्सेप्ट करें");
+      }
       const phMap = {
         "search-input": "search", "c-name": "ph_name", "c-phone": "ph_phone", "c-alt-phone": "ph_alt_phone",
         "c-district": "ph_district", "c-pincode": "ph_pincode", "c-address": "ph_address",
@@ -2108,6 +2123,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       if (!$("view-delivery").classList.contains("hidden") && isDeliveryUser()) await renderDeliveryDashboard();
       if (!$("view-seller").classList.contains("hidden") && isSellerUser()) await renderSellerDashboard();
       if (!$("view-admin").classList.contains("hidden") && isAdminUser()) await loadAdmin();
+      if ($("return-decision-modal") && $("return-decision-modal").style.display === "flex") { const oid = $("ret-dec-order-id")?.value; const act = $("ret-dec-action")?.value || "approved"; const role = $("ret-dec-role")?.value || "seller"; if (oid) openReturnDecisionModal(oid, act, role); }
     }
 
     window.setLanguage = async (lang) => { currentLang = lang === "en" ? "en" : "hi"; localStorage.setItem("hb_lang", currentLang); applyTranslations(); await refreshVisibleViewsForLang(); };
