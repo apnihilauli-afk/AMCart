@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Hilauli Bazaar — Online Store</title>
+  <title>AMCart — Online Store</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -67,32 +67,58 @@
     .container { max-width: 1320px; margin: 12px auto; padding: 0 10px; }
 
     .hero-banner {
-      background: linear-gradient(120deg, #0f172a 0%, #1e3a8a 58%, #0369a1 100%);
-      color: #fff; border-radius: 10px; padding: 8px 14px; margin-bottom: 10px;
-      min-height: 44px; max-height: 82px; overflow: hidden;
-      display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; justify-content: space-between;
-    }
-    .hero-title { margin: 0; font-size: clamp(13px, 1.8vw, 17px); font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hero-sub { margin: 2px 0 0; color: #e2e8f0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hero-badges { display: flex; flex-wrap: nowrap; gap: 5px; flex-shrink: 0; }
-    .hero-badge { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+  position: relative;
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 70%, #eaeded 100%);
+  color: #fff;
+  border-radius: 0;
+  padding: 24px 18px 96px;
+  min-height: 210px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.hero-title { margin: 0; font-size: clamp(18px, 2.4vw, 30px); font-weight: 800; }
+.hero-sub { margin: 2px 0 0; color: #e2e8f0; font-size: 14px; }
+.hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-badge { background: rgba(255, 255, 255, 0.14); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+.quick-cats {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: -68px;
+}
+.quick-cat-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 12px;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.quick-cat-card.active { border-color: #ff9900; box-shadow: 0 0 0 1px #ff9900; }
+.quick-cat-icon { font-size: 20px; }
+.quick-cat-lbl { font-size: 12px; font-weight: 700; color: #0f1111; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 767px) {
+  .hero-banner { padding: 18px 14px 64px; min-height: 165px; }
+  .quick-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -40px; gap: 10px; }
+}
+@media (min-width: 768px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .desktop-nav { display: flex; }
+  body { padding-bottom: 24px; }
+  .bottom-nav { display: none !important; }
+}
 
-    .quick-cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
-    .quick-cat-card {
-      background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px;
-      text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
-    }
-    .quick-cat-card.active { border-color: var(--amazon-orange); box-shadow: 0 0 0 2px rgba(255,164,28,0.35); }
-    .quick-cat-icon { font-size: 20px; }
-    .quick-cat-lbl { font-size: 11px; font-weight: 800; color: var(--ink); line-height: 1.15; }
-
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    @media (min-width: 768px) {
-      .grid { grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 14px; }
-      .desktop-nav { display: flex; }
-      body { padding-bottom: 24px; }
-      .bottom-nav { display: none !important; }
-    }
     @media (max-width: 520px) {
       .quick-cats { grid-template-columns: repeat(5, 1fr); gap: 6px; }
       .brand { font-size: 16px; }
@@ -708,10 +734,17 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
 <body>
   <header class="site-header">
     <div class="header-top">
-      <div class="brand-wrap" id="go-home">
-        <div class="brand">Hilauli Bazaar</div>
-        <div id="brand-sub" class="brand-sub">Explore Plus</div>
+       <div class="brand-wrap" id="go-home">
+        <div class="brand amcart-logo-badge" aria-label="AMCart">
+          <svg viewBox="0 0 190 48" width="124" height="32" role="img" aria-label="AMCart">
+            <text x="4" y="29" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="800" letter-spacing="-0.8">AMCart</text>
+            <path d="M18 36 Q66 49 114 35" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M107 30 L117 35 L109 42" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div id="brand-sub" class="brand-sub"></div>
       </div>
+
       <div id="search-wrap" class="header-search">
         <input id="search-input" type="search" placeholder="प्रोडक्ट, मॉडल या साइज खोजें..." />
         <button class="search-go" type="button" onclick="renderProducts()">🔍</button>
@@ -1174,7 +1207,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   <aside id="policy-drawer" class="policy-drawer hidden" aria-label="Menu, Contact & Policies">
     <div class="policy-drawer-head">
       <div>
-        <div style="font-weight:800; font-size:15px;">Hilauli Bazaar</div>
+        <div style="font-weight:800; font-size:15px;">AMCart</div>
         <div style="font-size:11.5px; color:#fde047;">Account • Payouts • Categories • Policies</div>
       </div>
       <button id="close-policy-drawer" class="btn-white" type="button">✕</button>
@@ -1467,7 +1500,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
     const SUPABASE_ANON_KEY = "sb_publishable_OHPGgTfqBRD78CLXnpHE4Q_0mgvSJwA";
     const RAZORPAY_KEY_ID = "rzp_live_UENe42efiLa6EV";
     const RAZORPAY_WEBHOOK_URL = `${SUPABASE_URL}/functions/v1/razorpay-webhook`;
-    const ADMIN_PAYEE_NAME = "Hilauli Bazaar";
+    const ADMIN_PAYEE_NAME = "AMCart";
     const ADMIN_NOTIFY_EMAIL = "sawami7755@gmail.com";
 
     const COMMISSION_SELF_DELIVERY = 0.018;
@@ -1523,7 +1556,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         save_serial: "सीरियल सेव करें", add_db: "डिलीवरी बॉय जोड़ें", add_db_btn: "डिलीवरी बॉय जोड़ें",
         seller_folders: "पे-आउट डिटेल (1-साल / तारीख-से-तारीख + UTR) व सेलर फ़ोल्डर्स",
         save_utr: "Payout सेव करें", login_otp: "लॉगिन (OTP)", close: "बंद करें", send_otp: "OTP भेजें", verify_otp: "वेरिफ़ाई करें",
-        inv_brand: "HILAULI BAZAAR", seller_details: "सेलर विवरण", shop_name: "दुकान का नाम", phone: "मोबाइल नंबर", email: "ईमेल आईडी", gst: "GST नंबर",
+        inv_brand: "AMCart", seller_details: "सेलर विवरण", shop_name: "दुकान का नाम", phone: "मोबाइल नंबर", email: "ईमेल आईडी", gst: "GST नंबर",
         if_return: "If Return (रिटर्न पता)", address: "पता", buyer_details: "कस्टमर विवरण", name: "नाम", district: "जिला", pincode: "पिन कोड",
         order_pay: "ऑर्डर व पेमेंट", inv_no: "इनवॉइस नं.", date: "दिनांक", otp: "डिलीवरी OTP", product: "प्रोडक्ट", model: "मॉडल",
         serial: "सीरियल नंबर", qty: "क्वांटिटी", amount: "अमाउंट", tracking_id: "ट्रैकिंग ID", grand_total: "कुल अमाउंट", print_pdf: "PDF / प्रिंट करें",
@@ -1559,7 +1592,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         save_serial: "Save Serial", add_db: "Add Delivery Boy", add_db_btn: "Add Delivery Boy",
         seller_folders: "Payout Details (1-Year / Date-Wise + UTR) & Seller Folders",
         save_utr: "Save Payout", login_otp: "Login (OTP)", close: "Close", send_otp: "Send OTP", verify_otp: "Verify OTP",
-        inv_brand: "HILAULI BAZAAR", seller_details: "Seller Details", shop_name: "Shop Name", phone: "Phone", email: "Email", gst: "GST Number",
+        inv_brand: "AMCart", seller_details: "Seller Details", shop_name: "Shop Name", phone: "Phone", email: "Email", gst: "GST Number",
         if_return: "If Return (Return Address)", address: "Address", buyer_details: "Customer Details", name: "Name", district: "District", pincode: "Pincode",
         order_pay: "Order & Payment", inv_no: "Invoice No.", date: "Date", otp: "Delivery OTP", product: "Product", model: "Model",
         serial: "Serial No.", qty: "Qty", amount: "Amount", tracking_id: "Tracking ID", grand_total: "Grand Total", print_pdf: "Print / Save PDF",
@@ -1609,12 +1642,12 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
       return allSellers.find((s) => [s.user_id, s.id, s.seller_id, s.auth_user_id, s.email].map(normalizeIdKey).filter(Boolean).includes(key)) || null;
     }
     function getSellerShopNameForProduct(p) {
-      if (!p) return "Hilauli Bazaar Seller";
+      if (!p) return "AMCart Seller";
       const s = getSellerMetaById(p.seller_id) || getSellerMetaById(p.seller_email) || getSellerMetaById(p.user_id);
       const shopName = String(s?.shop_name || s?.store_name || s?.business_name || p.seller_shop_name || p.shop_name || s?.owner_name || "").trim();
       if (shopName) return shopName;
       if (currentUser && normalizeIdKey(p.seller_id) === normalizeIdKey(currentUser.id) && sellerProfile?.shop_name) return String(sellerProfile.shop_name).trim();
-      return "Hilauli Bazaar Seller";
+      return "AMCart Seller";
     }
 
     async function runDbAction(promise, okMsg, targetId = "admin-msg") {
@@ -2505,7 +2538,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       const raw = it?.image_url || it?.photo || it?.image || (Array.isArray(it?.images) ? it.images[0] : "") || imgs[0] || prod?.image_url || "";
       return safeImgSrc(raw, "https://via.placeholder.com/80x80?text=Item");
     }
-    function getSellerInfoForOrder(o) { const first = (o.items || [])[0] || {}, prod = allProducts.find((p) => p.id === first.id); const sid = o.seller_id || first.seller_id || prod?.seller_id || sellerProfile?.user_id; const found = allSellers.find((s) => normalizeIdKey(s.user_id) === normalizeIdKey(sid)) || sellerProfile || {}; return { shop_name: found.shop_name || found.owner_name || "Hilauli Bazaar Seller", phone: found.phone || "-", email: found.email || (normalizeIdKey(sid) === normalizeIdKey(currentUser?.id) ? currentUser?.email : "") || "-", gst_number: found.gst_number || "-", address: found.address || "Hilauli, Unnao, UP" }; }
+    function getSellerInfoForOrder(o) { const first = (o.items || [])[0] || {}, prod = allProducts.find((p) => p.id === first.id); const sid = o.seller_id || first.seller_id || prod?.seller_id || sellerProfile?.user_id; const found = allSellers.find((s) => normalizeIdKey(s.user_id) === normalizeIdKey(sid)) || sellerProfile || {}; return { shop_name: found.shop_name || found.owner_name || "AMCart Seller", phone: found.phone || "-", email: found.email || (normalizeIdKey(sid) === normalizeIdKey(currentUser?.id) ? currentUser?.email : "") || "-", gst_number: found.gst_number || "-", address: found.address || "Hilauli, Unnao, UP" }; }
     const isOrderConfirmed = (o) => Boolean(o.seller_confirmed || o.delivery_accepted_by_boy || isOrderPlaced(o) || ["confirmed", "shipped", "placed", "out_for_delivery", "delivered"].includes(o.status));
     const getOrderStageLabel = (o) => o.status === "pending_payment" ? "Payment Pending" : isOrderDelivered(o) ? "Delivered" : isOrderPlaced(o) ? (["admin_delivery", "custom_delivery"].includes(getOrderDeliveryMode(o)) ? "Out for Delivery" : "Placed") : isOrderConfirmed(o) ? "Confirmed" : "Ordered";
 
@@ -2823,9 +2856,9 @@ try {
     const isPendingPay = !isPaid && o.status === "pending_payment";
         const returnInfo = getReturnInfo(o);
         const isReturnRejected = ["rejected", "return_rejected", "declined"].includes(String(returnInfo.status || "").trim().toLowerCase());
-        const stageBg = isPendingPay ? "#fef3c7" : delivered ? "#dcfce7" : (stage === "Out for Delivery" || stage === "Placed" || stage === "Confirmed") ? "#dbeafe" : "#e2e8f0";
-        const stageColor = isPendingPay ? "#78350f" : delivered ? "#14532d" : (stage === "Out for Delivery" || stage === "Placed" || stage === "Confirmed") ? "#1e3a8a" : "#0f1111";
-        return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${stageBg};color:${stageColor};">${escapeHtml(stage)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : isPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${isReturnRejected ? "Rejected" : isPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${isPendingPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}</div></div>${isPendingPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${isPendingPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!isPendingPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !isPendingPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
+            const stageBg = isPaid ? "#dcfce7" : (isPendingPay ? "#fef3c7" : "#e0f2fe");
+            const stageColor = isPaid ? "#166534" : (isPendingPay ? "#78350f" : "#075985");
+return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${isPaid ? "#dcfce7" : stageBg};color:${isPaid ? "#166534" : stageColor};">${escapeHtml(isPaid && stage === "Payment Pending" ? "Ordered" : stage)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : isPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${isReturnRejected ? "Rejected" : isPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${isPendingPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}</div></div>${isPendingPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${isPendingPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!isPendingPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !isPendingPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
       }).join("");
     }
 
@@ -2871,7 +2904,8 @@ try {
         const itemsText = (o.items || []).map((it) => `${it.title} ×${it.qty || 1}`).join(", ") || (o.title || "-");
         const phoneText = [meta.phone, meta.altPhone].filter((v) => v && v !== "-").join(" / ") || "-";
         const telHref = (meta.phone || "").replace(/[^\d+]/g, "");
-        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong> • Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span><p style="margin:6px 0;"><strong>Products:</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Customer:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Address:</strong> ${escapeHtml(meta.address)} (${escapeHtml(meta.pincode)})</p>${done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div>`}</div>`;
+        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong> • Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span><p style="margin:6px 0;"><strong>Products:</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Customer:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Address:</strong> ${escapeHtml(meta.address)} (${escapeHtml(meta.pincode)})</p>${done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>
+`}</div>`;
       }).join("");
     }
     $("refresh-delivery-btn").onclick = () => renderDeliveryDashboard();
@@ -2884,13 +2918,59 @@ try {
       await triggerEmailNotification({ type: "order_otp_customer", invoice: o?.invoice_number || orderId, delivery_otp: otp, customer_email: o?.customer_email || null, total: o?.total || 0 });
       await renderDeliveryDashboard();
     };
-    window.verifyDeliveryOtp = async (orderId) => {
-      const entered = ($("del-otp-" + orderId)?.value || "").trim(), orders = await safeSelect("orders", (q) => q.eq("id", orderId)), o = orders[0], msg = $("delivery-msg");
-      msg.classList.remove("hidden");
-      if (!o || entered !== String(o.delivery_otp || "").trim()) { msg.className = "msg err"; msg.textContent = "Invalid OTP"; return; }
-      const res = await runDbAction(sb.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", orderId), "Delivered!", "delivery-msg");
-      if (res.ok) { saveWorkflowMeta(orderId, { delivered: true }); await renderDeliveryDashboard(); }
-    };
+  const deliveryProofMap = {};
+window.onDeliveryProofChange = (orderId, input) => {
+  const files = Array.from(input?.files || []), box = $(`del-proof-preview-${orderId}`);
+  if (files.length > 6) { alert("अधिकतम 6 फ़ोटो ही अपलोड कर सकते हैं।"); input.value = ""; delete deliveryProofMap[orderId]; if (box) box.innerHTML = ""; return; }
+  deliveryProofMap[orderId] = files;
+  if (!box) return;
+  box.innerHTML = "";
+  files.forEach((f) => { const img = document.createElement("img"); img.src = URL.createObjectURL(f); img.style = "width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"; box.appendChild(img); });
+};
+async function uploadDeliveryProofPhotos(orderId, isRedelivery) {
+  const files = deliveryProofMap[orderId] || [];
+  if (files.length < 5 || files.length > 6) throw new Error("कृपया डिलीवरी / री-डिलीवरी के लिए 5 से 6 फ़ोटो चुनें।");
+  const tag = isRedelivery ? "redelivery" : "delivery", urls = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i], ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg", path = `delivery-proofs/${orderId}/${tag}_${Date.now()}_${i + 1}.${ext}`;
+    const up = await sb.storage.from("product-images").upload(path, file, { upsert: true });
+    if (up.error) throw up.error;
+    const pubUrl = sb.storage.from("product-images").getPublicUrl(path)?.data?.publicUrl;
+    if (pubUrl) urls.push(pubUrl);
+  }
+  return urls;
+}
+
+  window.verifyDeliveryOtp = async (orderId) => {
+  const entered = ($("del-otp-" + orderId)?.value || "").trim();
+  const msg = $("delivery-msg");
+  msg.classList.remove("hidden");
+  const delOrder = allOrders.find((x) => x.id === orderId);
+  if (!delOrder || entered !== String(delOrder.delivery_otp || "")) {
+    msg.textContent = "गलत OTP है।";
+    return;
+  }
+  let proofUrls = [];
+  try {
+    const isRedelivery = ["approved", "accepted", "return_accepted"].includes(String(delOrder.return_status || "").toLowerCase());
+    proofUrls = await uploadDeliveryProofPhotos(orderId, isRedelivery);
+  } catch (err) {
+    msg.textContent = err.message || "5 से 6 फ़ोटो अपलोड करना ज़रूरी है।";
+    alert(err.message || "5 से 6 फ़ोटो अपलोड करना ज़रूरी है।");
+    return;
+  }
+  const proofPatch = ["approved", "accepted", "return_accepted"].includes(String(delOrder.return_status || "").toLowerCase())
+    ? { redelivery_proof_photos: proofUrls, replacement_status: "delivered" }
+    : { delivery_proof_photos: proofUrls };
+  const res = await runDbAction(
+    sb.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString(), ...proofPatch }).eq("id", orderId)
+  );
+  if (res.ok) {
+    saveWorkflowMeta(orderId, { delivered: true });
+    await renderDeliveryDashboard();
+  }
+};
+
 
     function renderSellerRegView() {
       const status = sellerProfile?.status || "none";
@@ -3124,18 +3204,37 @@ window.getNormReturnStatus = (o) => {
   const info = typeof getReturnInfo === "function" ? getReturnInfo(o) : null;
   const raw = (info && info.status) || o?.return_status || o?.returnStatus || "";
   const st = String(raw).trim().toLowerCase();
-  if (["return_requested", "pending"].includes(st)) return "requested";
-  if (["accepted", "return_accepted"].includes(st)) return "approved";
-  if (["return_rejected", "declined"].includes(st)) return "rejected";
+  if (["return_requested", "pending", "requested"].includes(st)) return "requested";
+  if (["accepted", "return_accepted", "approved"].includes(st)) return "approved";
+  if (["return_rejected", "declined", "rejected"].includes(st)) return "rejected";
   return st;
 };
 
 window.getReturnBadgeHtml = (o) => {
   const st = window.getNormReturnStatus(o);
   if (!st || st === "none") return "";
-  if (st === "requested") return '<span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Requested</span>';
-  if (st === "approved") return '<span style="background:#dcfce7;color:#166534;border:1px solid #22c55e;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Approved</span>';
-  if (st === "rejected") return '<span style="background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Rejected</span>';
+  if (st === "requested") {
+    return '<span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Requested</span>';
+  }
+  if (st === "approved") {
+    return '<span style="background:#dcfce7;color:#166534;border:1px solid #22c55e;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Approved</span>';
+  }
+  if (st === "rejected") {
+    const info = typeof getReturnInfo === "function" ? getReturnInfo(o) : null;
+    const reason =
+      info?.reject_reason ||
+      info?.reason ||
+      info?.note ||
+      info?.seller_note ||
+      o?.return_reject_reason ||
+      o?.return_reason ||
+      o?.reject_reason ||
+      "";
+    const reasonHtml = reason
+      ? `<div style="margin-top:4px;padding:6px 8px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;font-size:12px;font-weight:600;">Rejected — कारण: ${escapeHtml(String(reason))}</div>`
+      : "";
+    return `<span style="background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Rejected</span>${reasonHtml}`;
+  }
   return `<span style="background:#e5e7eb;color:#111827;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">${escapeHtml(st)}</span>`;
 };
 
@@ -3158,6 +3257,7 @@ window.updateSellerReturnsBadge = (orders = []) => {
     summary.textContent = `Pending: ${pending} • Total: ${retOrders.length}`;
   }
 };
+
 
 window.sellerReturnsPage = 1;
 window.resetSellerReturnsFilter = () => {
@@ -3515,7 +3615,7 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
       pdCurrentImages = getProductImages(p);
       pdSlideIndex = 0;
 
-      const sellerName = (typeof getSellerShopNameForProduct === "function") ? getSellerShopNameForProduct(p) : "Hilauli Bazaar Seller";
+      const sellerName = (typeof getSellerShopNameForProduct === "function") ? getSellerShopNameForProduct(p) : "AMCart Seller";
       $("pd-seller").textContent = "Sold by: " + sellerName;
       $("pd-rating").textContent = "★ 4.5 (Trusted)";
       $("pd-title").textContent = p.title || "Product";
