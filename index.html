@@ -729,17 +729,64 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   display: none !important;
 }
 
+
+/* === AMCart Amazon-Style Homepage Update (Requested Only) === */
+.amcart-logo-badge {
+  background: #ffffff !important;
+  border-radius: 6px !important;
+  padding: 3px 10px 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+#sub-cat-nav,
+#quick-cats,
+.quick-cats,
+.quick-cat-card,
+.sub-nav {
+  display: none !important;
+}
+#view-store .hero-banner {
+  background: linear-gradient(180deg, #131921 0%, #232f3e 62%, #eaeded 100%) !important;
+  border-radius: 0 !important;
+  padding: 28px 20px 84px !important;
+  min-height: 220px !important;
+  margin: -12px -10px 0 !important;
+}
+#view-store #product-grid.grid {
+  position: relative !important;
+  z-index: 3 !important;
+  margin-top: -58px !important;
+  gap: 14px !important;
+}
+#view-store .prod {
+  border-radius: 4px !important;
+  border: 1px solid #d5d9d9 !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+}
+@media (max-width: 767px) {
+  #view-store .hero-banner {
+    padding: 20px 14px 58px !important;
+    min-height: 165px !important;
+  }
+  #view-store #product-grid.grid {
+    margin-top: -36px !important;
+    gap: 10px !important;
+  }
+}
+
  </style>
 </head>
 <body>
   <header class="site-header">
     <div class="header-top">
        <div class="brand-wrap" id="go-home">
-        <div class="brand amcart-logo-badge" aria-label="AMCart">
-          <svg viewBox="0 0 190 48" width="124" height="32" role="img" aria-label="AMCart">
-            <text x="4" y="29" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="800" letter-spacing="-0.8">AMCart</text>
-            <path d="M18 36 Q66 49 114 35" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round"/>
-            <path d="M107 30 L117 35 L109 42" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <div class="brand amcart-logo-badge" aria-label="AMCart" style="background:#ffffff;border-radius:6px;padding:3px 10px 2px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.22);">
+          <svg viewBox="0 0 156 46" width="118" height="34" role="img" aria-label="AMCart">
+            <text x="6" y="29" fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="900" letter-spacing="-0.8">AMCart</text>
+            <path d="M14 35 Q72 48 130 33" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M122 29 L132 33 L125 41" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div id="brand-sub" class="brand-sub"></div>
@@ -2857,7 +2904,8 @@ try {
         const isReturnRejected = ["rejected", "return_rejected", "declined"].includes(String(returnInfo.status || "").trim().toLowerCase());
             const stageBg = isPaid ? "#dcfce7" : (isPendingPay ? "#fef3c7" : "#e0f2fe");
             const stageColor = isPaid ? "#166534" : (isPendingPay ? "#78350f" : "#075985");
-return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${isPaid ? "#dcfce7" : stageBg};color:${isPaid ? "#166534" : stageColor};">${escapeHtml(isPaid && stage === "Payment Pending" ? "Ordered" : stage)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : isPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${isReturnRejected ? "Rejected" : isPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${isPendingPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}${(!confirmed && !delivered && ["pending", "placed", "paid", "payment_pending"].includes(String(o.status || "").toLowerCase())) ? `<button class="btn-cancel-order" type="button" onclick="cancelBuyerOrder('${escapeAttr(o.id)}')">Cancel Order</button>` : ""}</div></div>${isPendingPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${isPendingPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!isPendingPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !isPendingPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
+const paySt = String(o.payment_status || o.razorpay_payment_status || "").toLowerCase(); const ordSt = String(o.status || "").toLowerCase(); const effectivelyPaid = Boolean(isPaid || ["paid", "captured", "razorpay_paid", "settled"].includes(paySt) || ["paid", "captured", "razorpay_paid", "settled"].includes(ordSt)); const showRetryPay = !effectivelyPaid && isPendingPay;
+return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${effectivelyPaid ? "#dcfce7" : stageBg};color:${effectivelyPaid ? "#166534" : stageColor};">${escapeHtml(effectivelyPaid && stage === "Payment Pending" ? "Ordered" : stage)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : effectivelyPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : effectivelyPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${isReturnRejected ? "Rejected" : effectivelyPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${showRetryPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}${(!confirmed && !delivered && ["pending", "placed", "paid", "payment_pending"].includes(ordSt)) ? `<button class="btn-cancel-order" type="button" onclick="cancelBuyerOrder('${escapeAttr(o.id)}')">Cancel Order</button>` : ""}</div></div>${showRetryPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${showRetryPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!showRetryPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !showRetryPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
       }).join("");
     }
 
