@@ -160,7 +160,7 @@
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; overflow-x: auto; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #0f172a; }
-    .badge-rejected { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; }
+    .badge-rejected, .badge.rejected, span.badge-rejected { display: inline-block !important; padding: 3px 9px !important; border-radius: 999px !important; font-size: 11px !important; font-weight: 800 !important; background: #dc2626 !important; background-color: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; }
     .congrats { background: #dcfce7; border: 1px solid #86efac; color: #14532d; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .pending-box { background: #fef3c7; border: 1px solid #fcd34d; color: #78350f; padding: 14px; border-radius: 10px; }
     .warn-bar { background: #fef3c7; border: 1px solid #fcd34d; color: #78350f; padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -781,6 +781,18 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
   }
 }
 
+ 
+    .badge-rejected, span.badge-rejected {
+      display: inline-block !important;
+      padding: 3px 9px !important;
+      border-radius: 999px !important;
+      font-size: 11px !important;
+      font-weight: 800 !important;
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border: 1px solid #b91c1c !important;
+    }
+
  </style>
 </head>
 <body>
@@ -1232,7 +1244,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         <div><label class="field-label">किस तारीख से (Period From) *</label><input id="pay-period-from" class="field" type="date" /></div>
         <div><label class="field-label">किस तारीख तक (Period To) *</label><input id="pay-period-to" class="field" type="date" /></div>
         <div><label class="field-label">कुल सेल (Gross Sales)</label><input id="pay-gross" class="field" type="number" step="0.01" placeholder="Gross Sales" oninput="autoCalcPayoutRow()" /></div>
-        <div><label class="field-label">कमीशन राशि (1.8% / 4%)</label><input id="pay-commission" class="field" type="number" step="0.01" placeholder="Commission" readonly /></div>
+        <div><label class="field-label">कमीशन राशि (0% / 6%)</label><input id="pay-commission" class="field" type="number" step="0.01" placeholder="Commission" readonly /></div>
         <div><label class="field-label">दिया गया रुपया (Net Payout ₹) *</label><input id="pay-amount" class="field" type="number" step="0.01" placeholder="Net Payable Amount *" /></div>
         <div><label class="field-label">UTR नंबर *</label><input id="pay-utr" class="field" placeholder="UTR नंबर *" /></div>
       </div>
@@ -1667,7 +1679,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         ph_district: "District (e.g. Unnao) *", ph_pincode: "Area Pincode *", ph_address: "Full Address *",
         ph_email: "Enter email", ph_otp: "6-digit OTP", ph_model: "Model number *", ph_price: "Selling Price *", ph_stock: "Quantity *", ph_desc: "Short description (optional)...",
         ph_db_name: "Name *", ph_db_email: "Email *", ph_db_phone: "Phone *", ph_db_zone: "Area / Zone",
-        ph_shop: "Shop Name *", ph_gross: "Gross Sales", ph_comm: "Commission (1.8% / 4%)", ph_amt: "Amount *", ph_utr_pay: "UTR Number *"
+        ph_shop: "Shop Name *", ph_gross: "Gross Sales", ph_comm: "Commission (0% / 6%)", ph_amt: "Amount *", ph_utr_pay: "UTR Number *"
       }
     };
 
@@ -2075,7 +2087,7 @@ window.markReturnRedelivered = async function(orderId) {
       const rows = allOrders.filter((o) => orderMatchesSeller(o, sellerId) && (modeFilter === "ALL" || getOrderDeliveryMode(o) === modeFilter));
       const totalAmt = rows.reduce((s, o) => s + Number(o.total || 0), 0), totalComm = rows.reduce((s, o) => s + getOrderCommissionAmount(o), 0);
       const selfCount = rows.filter((o) => getOrderDeliveryMode(o) === "self_delivery").length, boyCount = rows.filter((o) => ["admin_delivery", "custom_delivery"].includes(getOrderDeliveryMode(o))).length;
-      $("dm-kpis").innerHTML = `<div class="kpi"><small>कुल ऑर्डर्स</small><strong>${rows.length}</strong></div><div class="kpi"><small>Self (1.8%) / Boy+Custom (0%)</small><strong>${selfCount} / ${boyCount}</strong></div><div class="kpi"><small>कुल पेमेंट राशि</small><strong>₹${fmtMoney(totalAmt)}</strong></div><div class="kpi"><small>कुल कमीशन</small><strong>₹${fmtMoney(totalComm)}</strong></div>`;
+      $("dm-kpis").innerHTML = `<div class="kpi"><small>कुल ऑर्डर्स</small><strong>${rows.length}</strong></div><div class="kpi"><small>Self/Custom (0%) / Admin Boy (6%)</small><strong>${selfCount} / ${boyCount}</strong></div><div class="kpi"><small>कुल पेमेंट राशि</small><strong>₹${fmtMoney(totalAmt)}</strong></div><div class="kpi"><small>कुल कमीशन</small><strong>₹${fmtMoney(totalComm)}</strong></div>`;
       const sellerMap = new Map(allSellers.map((s) => [normalizeIdKey(s.user_id), s.shop_name || s.owner_name || s.email || s.user_id]));
       $("dm-orders-table").innerHTML = !rows.length ? `<div class="warn-bar">इस फ़िल्टर के लिए कोई ऑर्डर नहीं मिला।</div>` : `<table><thead><tr><th>Invoice</th><th>Seller</th><th>Razorpay ID</th><th>Amount</th><th>Delivery Mode</th><th>Pickup / Delivery Boy</th><th>Comm</th><th>Status</th><th>Bill</th></tr></thead><tbody>` + rows.map((o) => {
         const amt = Number(o.total || 0), mode = getOrderDeliveryMode(o), comm = getOrderCommissionAmount(o), sid = o.seller_id || (o.items || []).find((it) => it.seller_id)?.seller_id, shopName = sellerMap.get(normalizeIdKey(sid)) || getSellerInfoForOrder(o).shop_name;
@@ -2137,7 +2149,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
     };
 
     window.exportAdminPayoutsCsv = () => {
-      const headers = ["Shop Name", "Period From", "Period To", "Gross Sales", "Commission (1.8%/4%)", "Net Payout", "UTR Number", "Paid Date"], lines = [headers.join(",")];
+      const headers = ["Shop Name", "Period From", "Period To", "Gross Sales", "Commission (0%/6%)", "Net Payout", "UTR Number", "Paid Date"], lines = [headers.join(",")];
       ledgerRows.forEach((r) => {
         if (!r.payouts?.length) lines.push([`"${r.shop_name}"`, "", "", r.gross_sales, r.commission_amount, r.paid_out, "", ""].join(","));
         else r.payouts.forEach((p) => { const m = getPayoutPeriodAndUtr(p); lines.push([`"${r.shop_name}"`, m.periodFrom, m.periodTo, p.gross_sales || r.gross_sales, p.commission_amount || r.commission_amount, p.payout_amount, `"${m.utr}"`, (p.paid_at || "").slice(0, 10)].join(",")); });
@@ -3016,7 +3028,7 @@ try {
     const isPaid = Boolean(o.razorpay_payment_id || o.customer_utr || ["paid", "razorpay_paid", "captured", "settled"].includes(String(o.payment_status || "").toLowerCase()));
     const isPendingPay = !isPaid && o.status === "pending_payment";
         const returnInfo = getReturnInfo(o);
-        const isReturnRejected = ["rejected", "return_rejected", "declined", "rijected"].includes(String(returnInfo.status || o.return_status || "").trim().toLowerCase());
+        const isReturnRejected = ["rejected", "return_rejected", "declined"].includes(String(returnInfo.status || "").trim().toLowerCase());
             const stageBg = isPaid ? "#dcfce7" : (isPendingPay ? "#fef3c7" : "#e0f2fe");
             const stageColor = isPaid ? "#166534" : (isPendingPay ? "#78350f" : "#075985");
 const paySt = String(o.payment_status || o.razorpay_payment_status || "").toLowerCase(); const ordSt = String(o.status || "").toLowerCase(); const effectivelyPaid = Boolean(isPaid || ["paid", "captured", "razorpay_paid", "settled"].includes(paySt) || ["paid", "captured", "razorpay_paid", "settled"].includes(ordSt)); const showRetryPay = !effectivelyPaid && isPendingPay;
@@ -3086,13 +3098,11 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
     window.confirmPickupDone = async (orderId) => {
       const o = allOrders.find((x) => x.id === orderId);
       if (!o) return;
-      const genTrk = o.tracking_id || ("AMC-TRK-" + Date.now().toString().slice(-6) + "-" + Math.floor(100 + Math.random() * 899));
+      const genTrk = o.tracking_id || null; // Manual Tracking ID required by Seller before confirm/place
       const payload = {
         tracking_id: genTrk,
-        seller_confirmed: true,
-        order_placed: true,
         pickup_status: "picked_up",
-        status: "confirmed"
+        status: "picked_up"
       };
       const res = await runDbAction(
         sb.from("orders").update(payload).eq("id", orderId),
@@ -3559,7 +3569,7 @@ window.renderSellerReturns = (orders) => {
     const curPickupStatus = o.pickup_status || "pending";
     const curReplStatus = o.replacement_status || "pending";
     const curReplTrk = o.replacement_tracking_id || "";
-    const pickupFee = Number(o.pickup_commission_amount || (curPickupMode === "admin_boy" ? (Number(o.total || o.total_amount || 0) * 0.04) : 0)).toFixed(2);
+    const pickupFee = Number(o.pickup_commission_amount || (curPickupMode === "admin_boy" ? (Number(o.total || o.total_amount || 0) * 0.06) : 0)).toFixed(2);
     const acceptedWorkflowHtml = isAccepted ? `
       <div style="margin-top:10px;padding:12px;border-radius:8px;background:#f0fdf4;border:1px solid #86efac;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
@@ -3567,24 +3577,18 @@ window.renderSellerReturns = (orders) => {
           <span class="badge" style="background:#dcfce7;color:#166534;">Pickup: ${escapeHtml(curPickupStatus)} • Re-delivery: ${escapeHtml(curReplStatus)}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-          ${(() => {
-            const isLockedAdmin = curPickupMode === "admin_boy" && ["assigned", "pickup_done", "completed"].includes(curPickupStatus);
-            const isPickupDone = ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus);
-            return `
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
-              ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
-              ${isPickupDone ? `<span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #22c55e;">✓ Pickup Done</span>` : ""}
-            `;
-          })()}
+          <button type="button" class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"}" ${(curPickupMode === "admin_boy" && ["assigned","pickup_done","completed"].includes(curPickupStatus)) ? "disabled style='opacity:0.5;cursor:not-allowed;'" : ""} onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
+          <button type="button" class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"}" ${(curPickupMode === "admin_boy" && ["assigned","pickup_done","completed"].includes(curPickupStatus)) ? "disabled style='opacity:0.5;cursor:not-allowed;'" : ""} onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
+          <button type="button" class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"}" ${(curPickupMode === "admin_boy" && ["assigned","pickup_done","completed"].includes(curPickupStatus)) ? "disabled style='opacity:0.5;cursor:not-allowed;'" : ""} onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
+          ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
+          ${(curPickupMode === "admin_boy" && curPickupStatus === "assigned") ? `<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;">Admin Pickup Boy Assigned — लॉक (बदलाव नहीं हो सकता)</span>` : ""}
         </div>
         ${(curPickupMode !== "admin_boy" || ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus)) ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input id="repl-tracking-${escapeAttr(o.id)}" class="field" style="max-width:240px;padding:6px 10px;" placeholder="Replacement / Re-delivery Tracking ID *" value="${escapeAttr(curReplTrk)}" />
           <button type="button" class="btn-amz btn-sm" onclick="window.handlePlaceRedeliveryAction('${escapeAttr(o.id)}')">Place Re-delivery Order</button>
           <button type="button" class="btn-ok btn-sm" onclick="window.markReturnRedelivered('${escapeAttr(o.id)}')">Mark Re-delivered</button>
-        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">🔒 डिलीवरी बॉय को पिकअप असाइन हो चुका है — अब कोई बदलाव नहीं हो सकता। पिकअप बॉय द्वारा पिकअप डन करने के बाद ही सेलर और बायर दोनों को <strong>Pickup Done</strong> दिखेगा और Tracking ID / Place Re-delivery खुलेंगे।</div>`}
+        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">पिकअप पूरा (Pickup Done) होने के बाद ही Tracking ID और Place Re-delivery के ऑप्शन खुलेंगे।</div>`}
       </div>` : "";
     return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong>Order #${escapeHtml(o.order_no || o.order_code || o.id || "-")}</strong>${window.getReturnBadgeHtml(o)}</div>
@@ -3632,7 +3636,7 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
         const customName = ($(`scustom-name-${orderId}`)?.value || "").trim();
         const customPhone = ($(`scustom-phone-${orderId}`)?.value || "").trim();
         if (!customName) return alert("कृपया कस्टम डिलीवरी बॉय / कूरियर का नाम लिखें।");
-        assignedName = customName; assignedPhone = customPhone || null; commRate = COMMISSION_ADMIN_DELIVERY;
+        assignedName = customName; assignedPhone = customPhone || null; commRate = COMMISSION_SELF_DELIVERY;
       }
 
       const serialMap = { ...(o.serial_numbers || {}) };
