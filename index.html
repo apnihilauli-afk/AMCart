@@ -2222,14 +2222,14 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
         if (currentUser?.id) {
           const { data: returnRows, error: returnError } = await sb
             .from("orders")
-            .select("id,order_code,seller_id,return_status,return_reason,return_comment,return_photos,return_requested_at,return_decision_by,return_decision_reason,return_decided_at,replacement_status,replacement_tracking_id")
+            .select("id,order_code,seller_id,return_status,return_reason,return_decision_reason,return_decision_by,return_decided_at")
             .eq("seller_id", currentUser.id);
           if (returnError) console.warn("Seller return fields fetch error:", returnError);
           else if (Array.isArray(returnRows) && returnRows.length) {
             const byId = new Map(returnRows.map((r) => [String(r.id), r]));
             const byCode = new Map(returnRows.filter((r) => r.order_code).map((r) => [String(r.order_code), r]));
             baseOrders = baseOrders.map((o) => {
-              const extra = byId.get(String(o.id)) || byCode.get(String(o.order_code)) || null;
+              const extra = byId.get(String(o.id)) || byCode.get(String(o.order_code || ""));
               return extra ? { ...o, ...extra } : o;
             });
             // Include any seller return row omitted by the RPC response.
@@ -2977,6 +2977,11 @@ async function submitReturnDecision() {
     return_decided_at: new Date().toISOString()
   };
   saveWorkflowMeta(orderId, patch);
+  const matchedOrder = allOrders.find(
+  (o) => String(o.id) === String(orderId) || String(o.order_code || "") === String(orderId)
+);
+if (matchedOrder?.order_code) saveWorkflowMeta(matchedOrder.order_code, patch);
+
 allOrders = allOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...patch } : o));
 
 try {
@@ -2985,7 +2990,14 @@ try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(orderId || ""));
     let q = client.from("orders").update(patch);
     q = isUuid ? q.eq("id", orderId) : q.eq("order_code", orderId);
-    const { error } = await q;
+    const { data: updatedRows, error } = await q.select(
+  "id, return_status, return_decision_reason, return_decided_at"
+);
+if (!error && (!updatedRows || updatedRows.length === 0)) {
+  console.warn("Supabase return update affected 0 rows for:", orderId);
+  alert("चेतावनी: डेटाबेस में कोई रो अपडेट नहीं हुई (ID/RLS चेक करें)।");
+}
+
     if (error) {
       console.warn("Supabase return update error:", error);
     }
@@ -2999,6 +3011,9 @@ try {
   alert(action === "approved" ? "रिटर्न रिक्वेस्ट एक्सेप्ट कर ली गई है।" : "रिटर्न रिक्वेस्ट रिजेक्ट कर दी गई है।");
   if (role === "admin" && typeof loadAdmin === "function") loadAdmin();
   else if (typeof renderSellerDashboard === "function") renderSellerDashboard();
+}
+if (typeof renderCustomerOrders === "function") {
+  await renderCustomerOrders();
 }
 
     async function renderCustomerOrders() {
@@ -3059,27 +3074,7 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
     window.printInvoiceBox = (boxId) => {
       const box = $(boxId); if (!box || !box.innerHTML.trim()) return;
       const sheet = box.querySelector(".invoice-sheet") || box, w = window.open("", "_blank", "width=820,height=900");
-      if (w) { const clone = sheet.cloneNode(true); clone.querySelectorAll(".no-print").forEach((el) => el.remove()); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;margin:18px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;}img{max-width:44px;max-height:44px;object-fit:cover;border-radius:6px;}</style></head><body>${clone.outerHTML}
-<script>
-if (typeof window.cancelBuyerOrder !== "function") {
-  window.cancelBuyerOrder = async function (orderId) {
-    if (!orderId) return;
-    if (!confirm("क्या आप यह ऑर्डर कैंसल करना चाहते हैं?")) return;
-    try {
-      if (typeof sb !== "undefined" && sb) {
-        const { error } = await sb.from("orders").update({ status: "cancelled" }).eq("id", orderId);
-        if (error) { alert("ऑर्डर कैंसल नहीं हो सका: " + error.message); return; }
-      }
-      if (typeof renderCustomerOrders === "function") await renderCustomerOrders();
-      alert("ऑर्डर कैंसल कर दिया गया है।");
-    } catch (err) {
-      alert("ऑर्डर कैंसल करने में त्रुटि: " + (err?.message || err));
-    }
-  };
-}
-</script>
-
-</body></html>`); w.document.close(); w.onload = () => setTimeout(() => { w.print(); w.close(); }, 250); return; }
+      if (w) { const clone = sheet.cloneNode(true); clone.querySelectorAll(".no-print").forEach((el) => el.remove()); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;margin:18px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;}img{max-width:44px;max-height:44px;object-fit:cover;border-radius:6px;}</style></head><body>${clone.outerHTML}</body></html>`); w.document.close(); w.onload = () => setTimeout(() => { w.print(); w.close(); }, 250); return; }
       sheet.classList.add("print-invoice-only"); window.print(); sheet.classList.remove("print-invoice-only");
     };
     window.openInvoice = (orderId, targetId, sellerOnly = false) => {
