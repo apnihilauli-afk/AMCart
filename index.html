@@ -1219,14 +1219,14 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
       <h4 style="margin-top:22px;">4. अप्रूव्ड सेलर्स (Enable / Disable कंट्रोल)</h4>
       <div id="admin-stock-matrix-area"></div>
 
-      <h4 style="margin-top:22px;">5. Payout Record (Auto-Calc: Self 1.8% / Delivery Boy 4% + Period + UTR)</h4>
+      <h4 style="margin-top:22px;">5. Payout Record (Auto-Calc: Self 0% / Custom 0% / Delivery Boy 6% + Period + UTR)</h4>
       <div class="form-grid">
         <div><label class="field-label">दुकान का नाम *</label><input id="pay-seller-name" class="field" list="seller-name-list" placeholder="दुकान का नाम *" autocomplete="off" oninput="autoCalcPayoutRow()" /></div>
         <div><label class="field-label">कमीशन मोड (Rate)</label>
           <select id="pay-comm-mode" class="field" onchange="autoCalcPayoutRow()">
             <option value="auto">Auto (Seller Orders Rate)</option>
-            <option value="self">Self Delivery (1.8%)</option>
-            <option value="admin_delivery">Delivery Boy (4%)</option>
+            <option value="self">Self Delivery (0%)</option>
+            <option value="admin_delivery">Delivery Boy (6%)</option>
           </select>
         </div>
         <div><label class="field-label">किस तारीख से (Period From) *</label><input id="pay-period-from" class="field" type="date" /></div>
@@ -1325,9 +1325,9 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
           <span>मोड:</span>
           <select id="dm-mode-filter" class="field" style="width:auto; padding:6px 10px;" onchange="renderAdminDeliveryModePage()">
             <option value="ALL">सभी मोड</option>
-            <option value="self_delivery">Self Delivery (1.8%)</option>
-            <option value="admin_delivery">Delivery Boy (4%)</option>
-            <option value="custom_delivery">Custom Delivery (4%)</option>
+            <option value="self_delivery">Self Delivery (0%)</option>
+            <option value="admin_delivery">Delivery Boy (6%)</option>
+            <option value="custom_delivery">Custom Delivery (0%)</option>
           </select>
         </div>
       </div>
@@ -1555,8 +1555,10 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
     const ADMIN_PAYEE_NAME = "AMCart";
     const ADMIN_NOTIFY_EMAIL = "sawami7755@gmail.com";
 
-    const COMMISSION_SELF_DELIVERY = 0.018;
-    const COMMISSION_ADMIN_DELIVERY = 0.04;
+    const COMMISSION_SELF_DELIVERY = 0;
+    const COMMISSION_ADMIN_DELIVERY = 0.06;
+    const COMMISSION_ADMIN_PICKUP = 0.06;
+    const COMMISSION_ADMIN_REDELIVERY = 0.06;
     const ORDER_WORKFLOW_KEY = "hb_order_workflow_v1";
 
     const safeImgSrc = (url, fallback) => {
@@ -1569,8 +1571,19 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
     function isOrderPlaced(o) { const wf = loadWorkflowMap()[o.id] || {}; return Boolean(o.order_placed || wf.order_placed || ["placed", "out_for_delivery", "delivered"].includes(o.status)); }
     function isOrderDelivered(o) { const wf = loadWorkflowMap()[o.id] || {}; return Boolean(o.status === "delivered" || wf.delivered); }
     function getOrderDeliveryMode(o) { const wf = loadWorkflowMap()[o.id] || {}; return o.delivery_mode || wf.delivery_mode || (o.assigned_delivery_email ? "admin_delivery" : "self_delivery"); }
-    function getOrderCommissionRate(order) { const m = getOrderDeliveryMode(order); return (m === "admin_delivery" || m === "custom_delivery") ? COMMISSION_ADMIN_DELIVERY : COMMISSION_SELF_DELIVERY; }
-    function getOrderCommissionAmount(order) { return +(Number(order?.total || 0) * getOrderCommissionRate(order)).toFixed(2); }
+    function getOrderCommissionRate(order) {
+      const m = getOrderDeliveryMode(order);
+      if (m !== "admin_delivery") return 0;
+      const isRet = ["approved", "accepted", "return_accepted", "redelivered"].includes(String(order?.return_status || "").toLowerCase());
+      return isRet ? (COMMISSION_ADMIN_PICKUP + COMMISSION_ADMIN_REDELIVERY) : COMMISSION_ADMIN_PICKUP;
+    }
+    function getOrderCommissionAmount(order) {
+      // Commission updates in payout ONLY after product is delivered
+      if (!isOrderDelivered(order)) return 0;
+      const m = getOrderDeliveryMode(order);
+      if (m !== "admin_delivery") return 0;
+      return +(Number(order?.total || 0) * getOrderCommissionRate(order)).toFixed(2);
+    }
 
     const DEFAULT_CATEGORIES = [
       { id: "cat_tv", name: "TV", label: "LED TV", icon: "📺", shop_type: "electronics", status: "approved", enabled: true, is_default: true, image_url: "" },
@@ -1618,7 +1631,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         ph_district: "जिला (उदा. उन्नाव, लखनऊ) *", ph_pincode: "एरिया पिन कोड *", ph_address: "पूरा पता (मकान/गली/गाँव/चौराहा) *",
         ph_email: "ईमेल डालें", ph_otp: "6-अंक का OTP", ph_model: "मॉडल नंबर *", ph_price: "विक्रय मूल्य *", ph_stock: "क्वांटिटी *", ph_desc: "संक्षिप्त विवरण (वैकल्पिक)...",
         ph_db_name: "नाम *", ph_db_email: "ईमेल *", ph_db_phone: "मोबाइल *", ph_db_zone: "एरिया / रूट",
-        ph_shop: "दुकान का नाम *", ph_gross: "कुल बिक्री", ph_comm: "कमीशन (1.8% / 4%)", ph_amt: "राशि *", ph_utr_pay: "UTR नंबर *"
+        ph_shop: "दुकान का नाम *", ph_gross: "कुल बिक्री", ph_comm: "कमीशन (0% / 6%)", ph_amt: "राशि *", ph_utr_pay: "UTR नंबर *"
       },
       en: {
         search: "Search product, model or size...", my_orders: "My Orders", seller_reg: "Seller Registration",
@@ -1868,8 +1881,8 @@ document.addEventListener("click", (e) => {
 
 window.assignReturnPickup = async function(order, cfg) {
   const mode = cfg.mode || "seller_self";
-  const baseAmt = Number(order.total_amount || order.subtotal || 0);
-  const rate = mode === "admin_boy" ? 4 : 0;
+  const baseAmt = Number(order.total_amount || order.total || order.subtotal || 0);
+  const rate = mode === "admin_boy" ? 6 : 0;
   const fee = Number(((baseAmt * rate) / 100).toFixed(2));
 
   const payload = {
@@ -1912,9 +1925,27 @@ window.placeRedeliveryOrder = async function(orderId, trackingId) {
     replacement_tracking_id: cleanId,
     replacement_placed_at: new Date().toISOString()
   };
-  if (typeof window.updateOrderRecord === "function") {
-    await window.updateOrderRecord(orderId, payload);
+  if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, payload);
+  allOrders = (allOrders || []).map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
+  if (Array.isArray(window.myOrders)) {
+    window.myOrders = window.myOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
   }
+  try {
+    if (typeof sb !== "undefined" && sb) {
+      await sb.from("orders").update(payload).eq("id", orderId);
+    }
+  } catch (err) { console.warn("placeRedeliveryOrder DB warning:", err); }
+  const targetOrd = (allOrders || []).find((o) => String(o.id) === String(orderId)) || {};
+  if (typeof triggerEmailNotification === "function") {
+    await triggerEmailNotification({
+      type: "redelivery_placed_admin",
+      invoice: targetOrd.invoice_number || targetOrd.order_code || orderId,
+      tracking_id: cleanId,
+      admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "",
+      total: targetOrd.total || targetOrd.total_amount || 0
+    });
+  }
+  alert("Re-delivery ऑर्डर प्लेस हो गया! एडमिन/पिकअप टीम को नोटिफिकेशन भेज दिया गया है।");
   return true;
 };
 
@@ -1924,21 +1955,55 @@ window.handleReturnPickupAction = async function(orderId, mode) {
   let cfg = { mode };
 
   if (mode === "admin_boy") {
-    const boyId = prompt("Admin Delivery Boy ID (या खाली छोड़ें):") || null;
-    const name = prompt("Delivery Boy का नाम:") || "Admin Delivery Boy";
-    const phone = prompt("Delivery Boy का फ़ोन:") || "";
-    cfg = { mode, boyId, name, phone, note: "Admin pickup (4% fee)" };
+    cfg = { mode, boyId: null, name: "Admin Delivery Boy", phone: "", note: "Admin pickup (6% fee)" };
   } else if (mode === "custom") {
-    const name = prompt("Custom Pickup Person का नाम:") || "";
-    const phone = prompt("Custom Pickup Person का फ़ोन:") || "";
-    const note = prompt("Pickup Note (वैकल्पिक):") || "";
-    cfg = { mode, name, phone, note };
+    const name = prompt("Custom Pickup Person का नाम (वैकल्पिक):") || "Custom Pickup";
+    const phone = prompt("Custom Pickup Person का फ़ोन (वैकल्पिक):") || "";
+    cfg = { mode, name, phone, note: "Custom pickup (0% fee)" };
+  } else {
+    cfg = { mode: "seller_self", name: "Self Pickup", phone: "", note: "Self pickup (0% fee)" };
   }
 
   if (typeof window.assignReturnPickup === "function") {
-    await window.assignReturnPickup(order, cfg);
+    const res = await window.assignReturnPickup(order, cfg);
+    if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, res);
+    allOrders = (allOrders || []).map((o) => (String(o.id) === String(orderId) ? { ...o, ...res } : o));
+    if (Array.isArray(window.myOrders)) {
+      window.myOrders = window.myOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...res } : o));
+    }
+    try {
+      if (typeof sb !== "undefined" && sb) {
+        await sb.from("orders").update(res).eq("id", orderId);
+      }
+    } catch (err) { console.warn("assignReturnPickup DB sync warning:", err); }
+    if (mode === "admin_boy" && typeof triggerEmailNotification === "function") {
+      await triggerEmailNotification({
+        type: "return_pickup_admin",
+        invoice: order.invoice_number || order.order_code || orderId,
+        admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "",
+        total: order.total || order.total_amount || 0
+      });
+    }
     if (typeof renderSellerReturns === "function") renderSellerReturns();
+    alert(mode === "admin_boy" ? "Admin Delivery Boy के लिए पिकअप असाइन हो गया (6% कमीशन)। एडमिन को नोटिफिकेशन भेज दिया गया है।" : "पिकअप असाइन हो गया (0% कमीशन)।");
   }
+};
+
+
+window.markReturnPickupDone = async function(orderId) {
+  const payload = { pickup_status: "pickup_done", replacement_status: "pickup_done" };
+  if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, payload);
+  allOrders = (allOrders || []).map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
+  if (Array.isArray(window.myOrders)) {
+    window.myOrders = window.myOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
+  }
+  try {
+    if (typeof sb !== "undefined" && sb) {
+      await sb.from("orders").update(payload).eq("id", orderId);
+    }
+  } catch (err) { console.warn("markReturnPickupDone DB warning:", err); }
+  if (typeof renderSellerReturns === "function") renderSellerReturns();
+  alert("पिकअप पूरा (Pickup Done) हो गया! अब आप Tracking ID डालकर Re-delivery ऑर्डर प्लेस कर सकते हैं।");
 };
 
 window.handlePlaceRedeliveryAction = async function(orderId) {
@@ -2010,15 +2075,15 @@ window.markReturnRedelivered = async function(orderId) {
       const rows = allOrders.filter((o) => orderMatchesSeller(o, sellerId) && (modeFilter === "ALL" || getOrderDeliveryMode(o) === modeFilter));
       const totalAmt = rows.reduce((s, o) => s + Number(o.total || 0), 0), totalComm = rows.reduce((s, o) => s + getOrderCommissionAmount(o), 0);
       const selfCount = rows.filter((o) => getOrderDeliveryMode(o) === "self_delivery").length, boyCount = rows.filter((o) => ["admin_delivery", "custom_delivery"].includes(getOrderDeliveryMode(o))).length;
-      $("dm-kpis").innerHTML = `<div class="kpi"><small>कुल ऑर्डर्स</small><strong>${rows.length}</strong></div><div class="kpi"><small>Self (1.8%) / Boy+Custom (4%)</small><strong>${selfCount} / ${boyCount}</strong></div><div class="kpi"><small>कुल पेमेंट राशि</small><strong>₹${fmtMoney(totalAmt)}</strong></div><div class="kpi"><small>कुल कमीशन</small><strong>₹${fmtMoney(totalComm)}</strong></div>`;
+      $("dm-kpis").innerHTML = `<div class="kpi"><small>कुल ऑर्डर्स</small><strong>${rows.length}</strong></div><div class="kpi"><small>Self (1.8%) / Boy+Custom (0%)</small><strong>${selfCount} / ${boyCount}</strong></div><div class="kpi"><small>कुल पेमेंट राशि</small><strong>₹${fmtMoney(totalAmt)}</strong></div><div class="kpi"><small>कुल कमीशन</small><strong>₹${fmtMoney(totalComm)}</strong></div>`;
       const sellerMap = new Map(allSellers.map((s) => [normalizeIdKey(s.user_id), s.shop_name || s.owner_name || s.email || s.user_id]));
       $("dm-orders-table").innerHTML = !rows.length ? `<div class="warn-bar">इस फ़िल्टर के लिए कोई ऑर्डर नहीं मिला।</div>` : `<table><thead><tr><th>Invoice</th><th>Seller</th><th>Razorpay ID</th><th>Amount</th><th>Delivery Mode</th><th>Pickup / Delivery Boy</th><th>Comm</th><th>Status</th><th>Bill</th></tr></thead><tbody>` + rows.map((o) => {
         const amt = Number(o.total || 0), mode = getOrderDeliveryMode(o), comm = getOrderCommissionAmount(o), sid = o.seller_id || (o.items || []).find((it) => it.seller_id)?.seller_id, shopName = sellerMap.get(normalizeIdKey(sid)) || getSellerInfoForOrder(o).shop_name;
         const modeBadge = mode === "custom_delivery"
-          ? `<span class="badge" style="background:#fef3c7;color:#78350f;">Custom (4%)</span>`
+          ? `<span class="badge" style="background:#fef3c7;color:#78350f;">Custom (0%)</span>`
           : mode === "admin_delivery"
-            ? `<span class="badge" style="background:#dbeafe;color:#1e3a8a;">Delivery Boy (4%)</span>`
-            : `<span class="badge" style="background:#dcfce7;color:#14532d;">Self Delivery (1.8%)</span>`;
+            ? `<span class="badge" style="background:#dbeafe;color:#1e3a8a;">Delivery Boy (6%)</span>`
+            : `<span class="badge" style="background:#dcfce7;color:#14532d;">Self Delivery (0%)</span>`;
         const partnerLabel = o.assigned_delivery_name || o.assigned_delivery_email || (mode === "self_delivery" ? "Self" : "-");
         const activeBoys = (deliveryBoys || []).filter((d) => d.active !== false);
         const boyOpts = `<option value="">-- पिकअप बॉय चुनें --</option>` + activeBoys.map((d) => `<option value="${escapeAttr(d.email)}" ${String(o.assigned_delivery_email || "").toLowerCase() === String(d.email || "").toLowerCase() ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
@@ -2040,7 +2105,7 @@ function getOrderPickupCommissionAmount(order) {
   const mode = String(order.pickup_mode || "").toLowerCase();
   if (mode !== "admin_boy") return 0;
   const gross = Number(order.total_amount ?? order.total ?? order.amount ?? 0) || 0;
-  return Number((gross * 0.04).toFixed(2));
+  return Number((gross * 0.06).toFixed(2));
 }
 
 function computeSellerNetPayout(order, baseCommissionAmount = 0) {
@@ -3279,7 +3344,7 @@ const payload = {
       const gross = filteredOrders.reduce((s, o) => s + Number(o.total || 0), 0), commission = +filteredOrders.reduce((s, o) => s + getOrderCommissionAmount(o), 0).toFixed(2), netPayable = +(gross - commission).toFixed(2);
       const totalPaidAllTime = sellerPayoutRows.reduce((s, r) => s + Number(r.payout_amount || 0), 0), filteredPayouts = filterOrdersByMode(sellerPayoutRows, mode, fromStr, toStr), paidInFilter = filteredPayouts.reduce((s, r) => s + Number(r.payout_amount || 0), 0);
       const pendingWithAdmin = Math.max(0, +(netPayable - paidInFilter).toFixed(2));
-      $("seller-payout-kpis").innerHTML = `<div class="kpi"><small>कुल सेल</small><strong>₹${fmtMoney(gross)}</strong></div><div class="kpi"><small>कमीशन (1.8% / 4%)</small><strong>-₹${fmtMoney(commission)}</strong></div><div class="kpi"><small>नेट पेआउट</small><strong>₹${fmtMoney(netPayable)}</strong></div><div class="kpi"><small>बकाया जमा</small><strong style="color:var(--ok);">₹${fmtMoney(pendingWithAdmin)}</strong></div>`;
+      $("seller-payout-kpis").innerHTML = `<div class="kpi"><small>कुल सेल</small><strong>₹${fmtMoney(gross)}</strong></div><div class="kpi"><small>कमीशन (0% / 6%)</small><strong>-₹${fmtMoney(commission)}</strong></div><div class="kpi"><small>नेट पेआउट</small><strong>₹${fmtMoney(netPayable)}</strong></div><div class="kpi"><small>बकाया जमा</small><strong style="color:var(--ok);">₹${fmtMoney(pendingWithAdmin)}</strong></div>`;
       const rowsToShow = mode === "ALL" ? sellerPayoutRows : filteredPayouts;
       $("seller-payouts-area").innerHTML = !rowsToShow.length ? `<div class="warn-bar">इस अवधि में कोई पेआउट रिकॉर्ड नहीं मिला। (कुल प्राप्त: ₹${fmtMoney(totalPaidAllTime)})</div>` : `<table><thead><tr><th>अवधि</th><th>Gross</th><th>Commission</th><th>आया हुआ रुपया</th><th>UTR</th><th>Date</th></tr></thead><tbody>` + rowsToShow.map((r) => { const meta = getPayoutPeriodAndUtr(r); return `<tr><td>${escapeHtml(meta.periodFrom || "-")} से ${escapeHtml(meta.periodTo || "-")}</td><td>₹${fmtMoney(r.gross_sales)}</td><td>₹${fmtMoney(r.commission_amount)}</td><td style="color:var(--ok);"><strong>₹${fmtMoney(r.payout_amount)}</strong></td><td><span class="utr-pill">${escapeHtml(meta.utr)}</span></td><td>${escapeHtml((r.paid_at || "").slice(0, 10))}</td></tr>`; }).join("") + `</tbody></table>`;
     };
@@ -3314,7 +3379,7 @@ const payload = {
           <td><button class="btn-amz btn-sm" type="button" onclick="openSellerPhotoManager('${escapeAttr(p.id)}')">📷 + / Manage</button></td>
         </tr>`;
       }).join("") + `</tbody></table>`;
-      $("seller-delivery-boys-strip").innerHTML = `<strong>डिलीवरी कमीशन नियम:</strong> <span class="badge" style="background:#dcfce7;color:#14532d;">Self Delivery (1.8%)</span> <span class="badge" style="background:#dbeafe;color:#1e3a8a;">Admin Delivery Boy (4%)</span> <span class="badge" style="background:#fef3c7;color:#78350f;">Custom Delivery (4%)</span>` + (deliveryBoys.length ? ` • ` + deliveryBoys.map((d) => `<span class="badge" style="margin:2px;">${escapeHtml(d.name)}</span>`).join(" ") : "");
+      $("seller-delivery-boys-strip").innerHTML = `<strong>डिलीवरी कमीशन नियम:</strong> <span class="badge" style="background:#dcfce7;color:#14532d;">Self Delivery (0%)</span> <span class="badge" style="background:#dbeafe;color:#1e3a8a;">Admin Delivery Boy (6%)</span> <span class="badge" style="background:#fef3c7;color:#78350f;">Custom Delivery (0%)</span>` + (deliveryBoys.length ? ` • ` + deliveryBoys.map((d) => `<span class="badge" style="margin:2px;">${escapeHtml(d.name)}</span>`).join(" ") : "");
 
       const newOrders = myOrders.filter((o) => !isOrderPlaced(o));
       const dbOptions = `<option value="">-- डिलीवरी बॉय चुनें --</option>` + deliveryBoys.map((d) => `<option value="${escapeAttr(d.email)}">${escapeHtml(d.name)}</option>`).join("");
@@ -3345,8 +3410,8 @@ const payload = {
           <div class="confirm-controls-box">
             <input id="trk-${escapeAttr(o.id)}" class="field" style="width:auto;min-width:190px;" placeholder="ट्रैकिंग ID लिखें *" value="${escapeAttr(o.tracking_id || "")}" ${confirmed ? "disabled" : ""} />
             <select id="dmode-${escapeAttr(o.id)}" class="field" style="width:auto;" ${confirmed ? "disabled" : ""} onchange="onSellerOrderModeChange('${escapeAttr(o.id)}')">
-              <option value="self_delivery" ${modeVal === "self_delivery" ? "selected" : ""}>Self Delivery (1.8%)</option>
-              <option value="admin_delivery" ${modeVal === "admin_delivery" ? "selected" : ""}>Admin Delivery Boy (4%)</option>
+              <option value="self_delivery" ${modeVal === "self_delivery" ? "selected" : ""}>Self Delivery (0%)</option>
+              <option value="admin_delivery" ${modeVal === "admin_delivery" ? "selected" : ""}>Admin Delivery Boy (6%)</option>
               <option value="custom_delivery" ${modeVal === "custom_delivery" ? "selected" : ""}>Custom Delivery (नाम लिखें)</option>
             </select>
             <span id="sdb-${escapeAttr(o.id)}" class="${modeVal === "admin_delivery" ? "" : "hidden"}" style="font-size:12px;color:#1e3a8a;background:#dbeafe;padding:6px 10px;border-radius:7px;font-weight:700;">एडमिन डिलीवरी बॉय असाइन करेगा (पिकअप के लिए)</span>
@@ -3366,10 +3431,10 @@ const payload = {
       $("seller-tracking-orders").innerHTML = !placedOrders.length ? `<div class="warn-bar">अभी कोई प्लेस्ड ऑर्डर ट्रैकिंग में नहीं है।</div>` : `<table><thead><tr><th>Date</th><th>Order No.</th><th>Model No.</th><th>Tracking ID</th><th>Amount</th><th>Delivery Mode</th><th>Live Status</th><th>Action</th></tr></thead><tbody>` + placedOrders.map((o) => {
         const delivered = isOrderDelivered(o), mode = getOrderDeliveryMode(o);
         const modeText = mode === "custom_delivery"
-          ? `Custom (4%) • ${o.assigned_delivery_name || "-"}`
+          ? `Custom (0%) • ${o.assigned_delivery_name || "-"}`
           : mode === "admin_delivery"
-            ? `Admin Delivery Boy (4%)${o.assigned_delivery_name ? ` • ${o.assigned_delivery_name}` : ""}`
-            : "Self Delivery (1.8%)";
+            ? `Admin Delivery Boy (6%)${o.assigned_delivery_name ? ` • ${o.assigned_delivery_name}` : ""}`
+            : "Self Delivery (0%)";
             const retStatus = String(o.return_status || "").toLowerCase();
 const retInfo = typeof getReturnInfo === "function" ? getReturnInfo(o) : {};
 const retBadge = retStatus === "requested"
@@ -3503,15 +3568,17 @@ window.renderSellerReturns = (orders) => {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
           <button type="button" class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
-          <button type="button" class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (4%)</button>
-          <button type="button" class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (4%)</button>
+          <button type="button" class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
+          <button type="button" class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
           ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
+          ${(curPickupMode === "admin_boy" && curPickupStatus === "assigned") ? `<button type="button" class="btn-amz btn-sm" onclick="window.markReturnPickupDone('${escapeAttr(o.id)}')">Mark Pickup Done</button>` : ""}
         </div>
+        ${(curPickupMode !== "admin_boy" || ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus)) ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input id="repl-tracking-${escapeAttr(o.id)}" class="field" style="max-width:240px;padding:6px 10px;" placeholder="Replacement / Re-delivery Tracking ID *" value="${escapeAttr(curReplTrk)}" />
           <button type="button" class="btn-amz btn-sm" onclick="window.handlePlaceRedeliveryAction('${escapeAttr(o.id)}')">Place Re-delivery Order</button>
           <button type="button" class="btn-ok btn-sm" onclick="window.markReturnRedelivered('${escapeAttr(o.id)}')">Mark Re-delivered</button>
-        </div>
+        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">पिकअप पूरा (Pickup Done) होने के बाद ही Tracking ID और Place Re-delivery के ऑप्शन खुलेंगे।</div>`}
       </div>` : "";
     return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong>Order #${escapeHtml(o.order_no || o.order_code || o.id || "-")}</strong>${window.getReturnBadgeHtml(o)}</div>
@@ -3682,7 +3749,7 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
       syncSellerDatalist();
       const sumGross = ledgerRows.reduce((a, r) => a + r.gross_sales, 0), sumComm = ledgerRows.reduce((a, r) => a + r.commission_amount, 0), sumNet = ledgerRows.reduce((a, r) => a + r.net_payout, 0), sumPending = ledgerRows.reduce((a, r) => a + r.pending_payout, 0);
       const rangeLabel = daysVal === "CUSTOM" ? `${fromStr || "?"}–${toStr || "?"}` : (daysVal === "ALL" ? "All" : daysVal + "d");
-      $("admin-ledger-summary").innerHTML = `<div class="kpi"><small>कुल सेल (${escapeHtml(rangeLabel)})</small><strong>₹${fmtMoney(sumGross)}</strong></div><div class="kpi"><small>कमीशन (1.8% / 4%)</small><strong>₹${fmtMoney(sumComm)}</strong></div><div class="kpi"><small>Net Seller Payout</small><strong>₹${fmtMoney(sumNet)}</strong></div><div class="kpi"><small>बकाया पेआउट</small><strong>₹${fmtMoney(sumPending)}</strong></div>`;
+      $("admin-ledger-summary").innerHTML = `<div class="kpi"><small>कुल सेल (${escapeHtml(rangeLabel)})</small><strong>₹${fmtMoney(sumGross)}</strong></div><div class="kpi"><small>कमीशन (0% / 6%)</small><strong>₹${fmtMoney(sumComm)}</strong></div><div class="kpi"><small>Net Seller Payout</small><strong>₹${fmtMoney(sumNet)}</strong></div><div class="kpi"><small>बकाया पेआउट</small><strong>₹${fmtMoney(sumPending)}</strong></div>`;
       $("admin-seller-folders").innerHTML = !ledgerRows.length ? `<div class="warn-bar">कोई सेलर डेटा नहीं मिला।</div>` : ledgerRows.map((r) => `<div class="folder-card"><button class="folder-header" type="button" onclick="toggleFolder('${escapeAttr(r.seller_id)}')"><div><strong>${escapeHtml(r.shop_name)}</strong> • <span style="font-size:12px;color:var(--muted);">GST: ${escapeHtml(r.gst_number)}</span></div><div style="font-size:12.5px;">Sale: <strong>₹${fmtMoney(r.gross_sales)}</strong> • Comm: <strong>₹${fmtMoney(r.commission_amount)}</strong> • Pending: <strong style="color:var(--ok);">₹${fmtMoney(r.pending_payout)}</strong></div></button><div class="folder-body ${openFolderId === r.seller_id ? "" : "hidden"}"><div class="folder-grid"><div class="mini-stat"><small>Gross</small><strong>₹${fmtMoney(r.gross_sales)}</strong></div><div class="mini-stat"><small>Commission</small><strong>₹${fmtMoney(r.commission_amount)}</strong></div><div class="mini-stat"><small>Paid</small><strong>₹${fmtMoney(r.paid_out)}</strong></div><div class="mini-stat"><small>Pending</small><strong>₹${fmtMoney(r.pending_payout)}</strong></div></div>${r.payouts.length ? `<table><thead><tr><th>Period</th><th>Amount</th><th>UTR</th><th>Date</th></tr></thead><tbody>` + r.payouts.map((p) => { const m = getPayoutPeriodAndUtr(p); return `<tr><td>${escapeHtml(m.periodFrom || "-")} से ${escapeHtml(m.periodTo || "-")}</td><td>₹${fmtMoney(p.payout_amount)}</td><td><span class="utr-pill">${escapeHtml(m.utr)}</span></td><td>${escapeHtml((p.paid_at || "").slice(0,10))}</td></tr>`; }).join("") + `</tbody></table>` : ""}</div></div>`).join("");
     };
     window.toggleFolder = (sid) => { openFolderId = openFolderId === sid ? null : sid; renderAdminLedgerAndFolders(); };
