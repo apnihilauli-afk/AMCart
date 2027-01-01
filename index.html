@@ -3016,7 +3016,7 @@ try {
     const isPaid = Boolean(o.razorpay_payment_id || o.customer_utr || ["paid", "razorpay_paid", "captured", "settled"].includes(String(o.payment_status || "").toLowerCase()));
     const isPendingPay = !isPaid && o.status === "pending_payment";
         const returnInfo = getReturnInfo(o);
-        const isReturnRejected = ["rejected", "return_rejected", "declined"].includes(String(returnInfo.status || "").trim().toLowerCase());
+        const isReturnRejected = ["rejected", "return_rejected", "declined", "rijected"].includes(String(returnInfo.status || o.return_status || "").trim().toLowerCase());
             const stageBg = isPaid ? "#dcfce7" : (isPendingPay ? "#fef3c7" : "#e0f2fe");
             const stageColor = isPaid ? "#166534" : (isPendingPay ? "#78350f" : "#075985");
 const paySt = String(o.payment_status || o.razorpay_payment_status || "").toLowerCase(); const ordSt = String(o.status || "").toLowerCase(); const effectivelyPaid = Boolean(isPaid || ["paid", "captured", "razorpay_paid", "settled"].includes(paySt) || ["paid", "captured", "razorpay_paid", "settled"].includes(ordSt)); const showRetryPay = !effectivelyPaid && isPendingPay;
@@ -3567,18 +3567,24 @@ window.renderSellerReturns = (orders) => {
           <span class="badge" style="background:#dcfce7;color:#166534;">Pickup: ${escapeHtml(curPickupStatus)} • Re-delivery: ${escapeHtml(curReplStatus)}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-          <button type="button" class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
-          <button type="button" class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
-          <button type="button" class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
-          ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
-          ${(curPickupMode === "admin_boy" && curPickupStatus === "assigned") ? `<button type="button" class="btn-amz btn-sm" onclick="window.markReturnPickupDone('${escapeAttr(o.id)}')">Mark Pickup Done</button>` : ""}
+          ${(() => {
+            const isLockedAdmin = curPickupMode === "admin_boy" && ["assigned", "pickup_done", "completed"].includes(curPickupStatus);
+            const isPickupDone = ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus);
+            return `
+              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
+              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
+              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
+              ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
+              ${isPickupDone ? `<span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #22c55e;">✓ Pickup Done</span>` : ""}
+            `;
+          })()}
         </div>
         ${(curPickupMode !== "admin_boy" || ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus)) ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input id="repl-tracking-${escapeAttr(o.id)}" class="field" style="max-width:240px;padding:6px 10px;" placeholder="Replacement / Re-delivery Tracking ID *" value="${escapeAttr(curReplTrk)}" />
           <button type="button" class="btn-amz btn-sm" onclick="window.handlePlaceRedeliveryAction('${escapeAttr(o.id)}')">Place Re-delivery Order</button>
           <button type="button" class="btn-ok btn-sm" onclick="window.markReturnRedelivered('${escapeAttr(o.id)}')">Mark Re-delivered</button>
-        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">पिकअप पूरा (Pickup Done) होने के बाद ही Tracking ID और Place Re-delivery के ऑप्शन खुलेंगे।</div>`}
+        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">🔒 डिलीवरी बॉय को पिकअप असाइन हो चुका है — अब कोई बदलाव नहीं हो सकता। पिकअप बॉय द्वारा पिकअप डन करने के बाद ही सेलर और बायर दोनों को <strong>Pickup Done</strong> दिखेगा और Tracking ID / Place Re-delivery खुलेंगे।</div>`}
       </div>` : "";
     return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong>Order #${escapeHtml(o.order_no || o.order_code || o.id || "-")}</strong>${window.getReturnBadgeHtml(o)}</div>
