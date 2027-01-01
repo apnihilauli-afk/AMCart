@@ -713,6 +713,10 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
     max-width: 100% !important;
     overflow: hidden !important;
   }
+  #buyer-pincode-status,
+  #nav-seller-reg {
+    display: none !important;
+  }
 }
 
 
@@ -810,7 +814,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
     <button id="apply-pincode-btn" type="button" class="pin-pill-btn">Apply</button>
     <button id="clear-pincode-btn" type="button" class="pin-pill-clear" title="Clear pincode">✕</button>
   </div>
-  <span id="buyer-pincode-status" class="pin-status-strip"></span>
+  <span id="buyer-pincode-status" class="pin-status-strip" style="display:none !important;"></span>
 </div>
 
       <div class="header-actions">
@@ -821,7 +825,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
           </div>
           <span id="user-email-badge" class="user-chip hidden"></span>
           <button id="nav-orders" class="btn-white hidden" type="button" data-i18n="my_orders">मेरे ऑर्डर्स</button>
-          <button id="nav-seller-reg" class="btn-white hidden" type="button" data-i18n="seller_reg">सेलर रजिस्ट्रेशन</button>
+          <button id="nav-seller-reg" class="btn-white hidden" type="button" data-i18n="seller_reg" style="display:none !important;">सेलर रजिस्ट्रेशन</button>
           <button id="nav-seller" class="btn-white hidden" type="button" data-i18n="seller_dash">सेलर डैशबोर्ड</button>
           <button id="nav-delivery" class="btn-white hidden" type="button" data-i18n="delivery_app">डिलीवरी बॉय ऐप</button>
           <button id="nav-admin" class="btn-white hidden" type="button"><span data-i18n="admin_ctrl">एडमिन कंट्रोल</span> <span id="pending-badge" class="badge hidden">0</span></button>
@@ -1289,9 +1293,9 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
         <div><strong>Phone:</strong> <a href="tel:+917755009913">+91 7755009913</a></div>
         <div><strong>Address:</strong> Maurawan Road, Hilauli, Unnao, UP 209821</div>
       </div>
-      <details class="policy-acc" open><summary>Shipping &amp; Delivery Policy</summary><div class="p-body">Delivery across Hilauli, Unnao (PIN 209821) and serviceable UP locations. Prepaid orders are processed after Razorpay confirmation.</div></details>
-      <details class="policy-acc" open><summary>Cancellation &amp; 7-Day Brand Return Warranty Policy</summary><div class="p-body"><p style="margin:0 0 6px;"><strong>7-Day Brand Return Warranty:</strong> ऑर्डर डिस्पैच होने से पहले कैंसिलेशन संभव है। यदि किसी ब्रांडेड/कंपनी प्रोडक्ट पर 7-Day Brand Return Warranty लागू है, तो शर्तों के अनुसार रिटर्न रिक्वेस्ट पर विचार/एक्सेप्ट किया जाएगा; अन्यथा (वारंटी अवधि समाप्त होने, सील/बॉक्स/सीरियल नंबर क्षतिग्रस्त होने या नीति से बाहर होने पर) रिटर्न रिजेक्ट कर दिया जाएगा और उसका स्पष्ट कारण बताया जाएगा।</p><p style="margin:0 0 6px;"><strong>होम सर्विस व ब्रांड सपोर्ट वारंटी:</strong> यदि प्रोडक्ट होम सर्विस वाला है, तो उसकी होम सर्विस वारंटी के तहत संबंधित कंपनी/ब्रांड का अधिकृत टेक्निशियन ग्राहक के घर या बताई गई साइट पर विजिट करके प्रोडक्ट की जाँच करेगा। जिस प्रोडक्ट की जितनी वारंटी कंपनी/ब्रांड द्वारा दी गई होगी, उतनी ही ब्रांड सपोर्ट वारंटी दिलाई जाएगी।</p><p style="margin:0 0 6px;"><strong>No Refund Policy:</strong> इस प्लेटफ़ॉर्म और विक्रेताओं की नीति के अनुसार किसी भी प्रकार का सीधा कैश/रिफंड (Refund) नहीं होगा; केवल लागू ब्रांड वारंटी/सर्विस/रिप्लेसमेंट नियम ही मान्य होंगे।</p><p style="margin:0 0 6px;"><strong>No Guarantee / No Warranty Products:</strong> जिन उत्पादों की कोई गारंटी या वारंटी नहीं होती, उन्हें डिलीवरी के समय ही डिलीवरी बॉय के सामने खोलकर/जाँचकर चेक कर लें। पूरी तरह संतुष्ट होने पर ही डिलीवरी OTP दें; डिलीवरी के समय OTP के साथ प्रोडक्ट डिलीवर्ड की फ़ोटो भी अपलोड की जाती है।</p><p style="margin:0;"><strong>दायित्व की सीमा (Legal Disclaimer):</strong> डिलीवरी व OTP/फ़ोटो सत्यापन के बाद, तथा वारंटी/गैर-वारंटी उत्पादों के संबंध में, किसी भी दुकानदार (Seller) या AMCart वेबसाइट के विरुद्ध किसी भी प्रकार की अतिरिक्त जिम्मेदारी या कानूनी कार्यवाही मान्य नहीं होगी; सभी तकनीकी/वारंटी दावे संबंधित ब्रांड की शर्तों के अधीन रहेंगे।</p></div></details>
-      <details class="policy-acc"><summary>Refund &amp; Privacy Policy</summary><div class="p-body">Refunds are returned to the original Razorpay payment source within 5–7 business days.</div></details>
+      <details class="policy-acc" open><summary id="policy-shipping-summary" data-i18n="shipping_policy_title">शिपिंग और डिलीवरी नीति</summary><div class="p-body" id="policy-shipping-body" data-i18n="shipping_policy_body">हिलौली, उन्नाव (PIN 209821) और सेवा योग्य UP क्षेत्रों में डिलीवरी। प्रीपेड ऑर्डर Razorpay कन्फ़र्मेशन के बाद प्रोसेस होते हैं।</div></details>
+      <details class="policy-acc" open><summary id="policy-cancel-summary" data-i18n="cancel_policy_title">कैंसिलेशन और 7-दिन ब्रांड रिटर्न वारंटी नीति</summary><div class="p-body"><div id="policy-cancel-hi"><p style="margin:0 0 6px;"><strong>7-Day Brand Return Warranty:</strong> ऑर्डर डिस्पैच होने से पहले कैंसिलेशन संभव है। यदि किसी ब्रांडेड/कंपनी प्रोडक्ट पर 7-Day Brand Return Warranty लागू है, तो शर्तों के अनुसार रिटर्न रिक्वेस्ट पर विचार/एक्सेप्ट किया जाएगा; अन्यथा (वारंटी अवधि समाप्त होने, सील/बॉक्स/सीरियल नंबर क्षतिग्रस्त होने या नीति से बाहर होने पर) रिटर्न रिजेक्ट कर दिया जाएगा और उसका स्पष्ट कारण बताया जाएगा।</p><p style="margin:0 0 6px;"><strong>होम सर्विस व ब्रांड सपोर्ट वारंटी:</strong> यदि प्रोडक्ट होम सर्विस वाला है, तो उसकी होम सर्विस वारंटी के तहत संबंधित कंपनी/ब्रांड का अधिकृत टेक्निशियन ग्राहक के घर या बताई गई साइट पर विजिट करके प्रोडक्ट की जाँच करेगा। जिस प्रोडक्ट की जितनी वारंटी कंपनी/ब्रांड द्वारा दी गई होगी, उतनी ही ब्रांड सपोर्ट वारंटी दिलाई जाएगी।</p><p style="margin:0 0 6px;"><strong>No Refund Policy:</strong> इस प्लेटफ़ॉर्म और विक्रेताओं की नीति के अनुसार किसी भी प्रकार का सीधा कैश/रिफंड (Refund) नहीं होगा; केवल लागू ब्रांड वारंटी/सर्विस/रिप्लेसमेंट नियम ही मान्य होंगे।</p><p style="margin:0 0 6px;"><strong>No Guarantee / No Warranty Products:</strong> जिन उत्पादों की कोई गारंटी या वारंटी नहीं होती, उन्हें डिलीवरी के समय ही डिलीवरी बॉय के सामने खोलकर/जाँचकर चेक कर लें। पूरी तरह संतुष्ट होने पर ही डिलीवरी OTP दें; डिलीवरी के समय OTP के साथ प्रोडक्ट डिलीवर्ड की फ़ोटो भी अपलोड की जाती है।</p><p style="margin:0;"><strong>दायित्व की सीमा (Legal Disclaimer):</strong> डिलीवरी व OTP/फ़ोटो सत्यापन के बाद, तथा वारंटी/गैर-वारंटी उत्पादों के संबंध में, किसी भी दुकानदार (Seller) या AMCart वेबसाइट के विरुद्ध किसी भी प्रकार की अतिरिक्त जिम्मेदारी या कानूनी कार्यवाही मान्य नहीं होगी; सभी तकनीकी/वारंटी दावे संबंधित ब्रांड की शर्तों के अधीन रहेंगे।</p></div><div id="policy-cancel-en" class="hidden"><p style="margin:0 0 6px;"><strong>7-Day Brand Return Warranty:</strong> Cancellation is possible before the order is dispatched. If a 7-Day Brand Return Warranty applies to a branded/company product, the return request will be reviewed/accepted as per the terms; otherwise (if the warranty period has expired, seal/box/serial number is damaged, or outside policy) the return will be rejected with a clear reason.</p><p style="margin:0 0 6px;"><strong>Home Service &amp; Brand Support Warranty:</strong> For products with home service warranty, an authorized technician from the respective company/brand will visit the customer's home or specified site to inspect the product. Brand support warranty will be provided exactly as offered by the company/brand.</p><p style="margin:0 0 6px;"><strong>No Refund Policy:</strong> As per the policy of this platform and its sellers, no direct cash refund will be issued; only applicable brand warranty, service, or replacement rules will apply.</p><p style="margin:0 0 6px;"><strong>No Guarantee / No Warranty Products:</strong> Products without any guarantee or warranty must be opened and thoroughly checked in front of the delivery boy at the time of delivery. Share the delivery OTP only after you are completely satisfied; a photo of the delivered product is also uploaded along with the OTP.</p><p style="margin:0;"><strong>Legal Disclaimer (Limitation of Liability):</strong> After delivery and OTP/photo verification, for both warranty and non-warranty products, no additional liability or legal action against any Seller or the AMCart website shall be valid; all technical/warranty claims remain subject to the respective brand's terms and conditions.</p></div></div></details>
+      <details class="policy-acc"><summary id="policy-refund-summary" data-i18n="refund_policy_title">रिफंड और प्राइवेसी नीति</summary><div class="p-body" id="policy-refund-body" data-i18n="refund_policy_body">रिफंड 5–7 कार्यदिवसों में मूल Razorpay पेमेंट स्रोत पर वापस किया जाता है।</div></details>
     </div>
     <div class="policy-drawer-foot">App developed by NEW RK ELECTRONICS HILAULI</div>
   </aside>
@@ -2057,6 +2061,8 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       $("lang-en-btn").style.background = currentLang === "en" ? "#fff" : "rgba(255,255,255,0.14)";
       $("lang-en-btn").style.color = currentLang === "en" ? "#0f1111" : "#fff";
       document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      if ($("policy-cancel-hi")) $("policy-cancel-hi").classList.toggle("hidden", currentLang !== "hi");
+      if ($("policy-cancel-en")) $("policy-cancel-en").classList.toggle("hidden", currentLang !== "en");
       // Keep the return decision field label in the selected language.
       if ($("ret-dec-reason-label")) {
         $("ret-dec-reason-label").textContent = currentLang === "en" ? "Reason *" : "कारण *";
@@ -2329,7 +2335,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
       $("search-wrap").classList.toggle("hidden", staff); $("sub-cat-nav").classList.toggle("hidden", staff); $("nav-cart").classList.toggle("hidden", staff);
       $("open-login").classList.toggle("hidden", loggedIn); $("logout-btn").classList.toggle("hidden", !loggedIn);
       $("user-email-badge").classList.toggle("hidden", !loggedIn); $("user-email-badge").textContent = loggedIn ? emailText : "";
-      $("nav-orders").classList.toggle("hidden", !loggedIn || staff); $("nav-seller-reg").classList.toggle("hidden", !loggedIn || staff);
+      $("nav-orders").classList.toggle("hidden", !loggedIn || staff); $("nav-seller-reg").classList.add("hidden");
       $("nav-seller").classList.toggle("hidden", !isSellerUser()); $("nav-delivery").classList.toggle("hidden", !isDeliveryUser()); $("nav-admin").classList.toggle("hidden", !isAdminUser());
       $("drawer-user-email").textContent = loggedIn ? emailText : "Guest";
       $("drawer-login-btn").classList.toggle("hidden", loggedIn); $("drawer-logout-btn").classList.toggle("hidden", !loggedIn);
