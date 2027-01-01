@@ -160,6 +160,7 @@
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; overflow-x: auto; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #0f172a; }
+    .badge-rejected { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; }
     .congrats { background: #dcfce7; border: 1px solid #86efac; color: #14532d; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .pending-box { background: #fef3c7; border: 1px solid #fcd34d; color: #78350f; padding: 14px; border-radius: 10px; }
     .warn-bar { background: #fef3c7; border: 1px solid #fcd34d; color: #78350f; padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2011,7 +2012,7 @@ window.markReturnRedelivered = async function(orderId) {
       const selfCount = rows.filter((o) => getOrderDeliveryMode(o) === "self_delivery").length, boyCount = rows.filter((o) => ["admin_delivery", "custom_delivery"].includes(getOrderDeliveryMode(o))).length;
       $("dm-kpis").innerHTML = `<div class="kpi"><small>कुल ऑर्डर्स</small><strong>${rows.length}</strong></div><div class="kpi"><small>Self (1.8%) / Boy+Custom (4%)</small><strong>${selfCount} / ${boyCount}</strong></div><div class="kpi"><small>कुल पेमेंट राशि</small><strong>₹${fmtMoney(totalAmt)}</strong></div><div class="kpi"><small>कुल कमीशन</small><strong>₹${fmtMoney(totalComm)}</strong></div>`;
       const sellerMap = new Map(allSellers.map((s) => [normalizeIdKey(s.user_id), s.shop_name || s.owner_name || s.email || s.user_id]));
-      $("dm-orders-table").innerHTML = !rows.length ? `<div class="warn-bar">इस फ़िल्टर के लिए कोई ऑर्डर नहीं मिला।</div>` : `<table><thead><tr><th>Invoice</th><th>Seller</th><th>Razorpay ID</th><th>Amount</th><th>Delivery Mode</th><th>Partner / Boy</th><th>Comm</th><th>Status</th><th>Bill</th></tr></thead><tbody>` + rows.map((o) => {
+      $("dm-orders-table").innerHTML = !rows.length ? `<div class="warn-bar">इस फ़िल्टर के लिए कोई ऑर्डर नहीं मिला।</div>` : `<table><thead><tr><th>Invoice</th><th>Seller</th><th>Razorpay ID</th><th>Amount</th><th>Delivery Mode</th><th>Pickup / Delivery Boy</th><th>Comm</th><th>Status</th><th>Bill</th></tr></thead><tbody>` + rows.map((o) => {
         const amt = Number(o.total || 0), mode = getOrderDeliveryMode(o), comm = getOrderCommissionAmount(o), sid = o.seller_id || (o.items || []).find((it) => it.seller_id)?.seller_id, shopName = sellerMap.get(normalizeIdKey(sid)) || getSellerInfoForOrder(o).shop_name;
         const modeBadge = mode === "custom_delivery"
           ? `<span class="badge" style="background:#fef3c7;color:#78350f;">Custom (4%)</span>`
@@ -2019,7 +2020,12 @@ window.markReturnRedelivered = async function(orderId) {
             ? `<span class="badge" style="background:#dbeafe;color:#1e3a8a;">Delivery Boy (4%)</span>`
             : `<span class="badge" style="background:#dcfce7;color:#14532d;">Self Delivery (1.8%)</span>`;
         const partnerLabel = o.assigned_delivery_name || o.assigned_delivery_email || (mode === "self_delivery" ? "Self" : "-");
-        return `<tr><td><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong></td><td>${escapeHtml(shopName)}</td><td><span class="utr-pill">${escapeHtml(o.customer_utr || o.razorpay_payment_id || "-")}</span></td><td><strong>₹${fmtMoney(amt)}</strong></td><td>${modeBadge}</td><td>${escapeHtml(partnerLabel)}</td><td>₹${fmtMoney(comm)}</td><td><span class="badge">${getOrderStageLabel(o)}</span></td><td><button class="btn-white btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','dm-invoice-box', false)">Bill</button></td></tr>`;
+        const activeBoys = (deliveryBoys || []).filter((d) => d.active !== false);
+        const boyOpts = `<option value="">-- पिकअप बॉय चुनें --</option>` + activeBoys.map((d) => `<option value="${escapeAttr(d.email)}" ${String(o.assigned_delivery_email || "").toLowerCase() === String(d.email || "").toLowerCase() ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
+        const assignUi = (mode === "admin_delivery" && !isOrderDelivered(o))
+          ? `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><select id="adm-pick-boy-${escapeAttr(o.id)}" class="field" style="width:auto;min-width:140px;padding:4px 6px;font-size:11.5px;">${boyOpts}</select><button class="btn-ok btn-sm" type="button" onclick="adminAssignPickupBoy('${escapeAttr(o.id)}')">असाइन</button></div>`
+          : escapeHtml(partnerLabel);
+        return `<tr><td><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong></td><td>${escapeHtml(shopName)}</td><td><span class="utr-pill">${escapeHtml(o.customer_utr || o.razorpay_payment_id || "-")}</span></td><td><strong>₹${fmtMoney(amt)}</strong></td><td>${modeBadge}</td><td>${assignUi}</td><td>₹${fmtMoney(comm)}</td><td><span class="badge">${getOrderStageLabel(o)}</span></td><td><button class="btn-white btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','dm-invoice-box', false)">Bill</button></td></tr>`;
       }).join("") + `</tbody></table>`;
     };
 
@@ -2683,10 +2689,10 @@ function renderReturnStatusBadge(o) {
   const raw = String(getReturnInfo(o).status || "").trim().toLowerCase();
   const status = ["return_requested", "pending", "requested"].includes(raw) ? "requested"
     : ["accepted", "return_accepted", "approved"].includes(raw) ? "approved"
-    : ["return_rejected", "declined", "rejected"].includes(raw) ? "rejected" : raw;
+    : ["return_rejected", "declined", "rejected", "rijected"].includes(raw) ? "rejected" : raw;
   if (status === "requested") return `<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;">Return Requested</span>`;
   if (status === "approved") return `<span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #22c55e;">Return Accepted</span>`;
-  if (status === "rejected") return `<span class="badge" style="display:inline-block;background:#fee2e2!important;color:#991b1b!important;border:1px solid #ef4444!important;font-weight:800;">Return Rejected</span>`;
+  if (status === "rejected") return `<span class="badge badge-rejected" style="display:inline-block;background:#dc2626!important;color:#ffffff!important;border:1px solid #b91c1c!important;font-weight:800;">Rejected</span>`;
   return "";
 }
 window.renderCustomerReplacementTracker = function(o) {
@@ -2949,10 +2955,10 @@ try {
             const stageBg = isPaid ? "#dcfce7" : (isPendingPay ? "#fef3c7" : "#e0f2fe");
             const stageColor = isPaid ? "#166534" : (isPendingPay ? "#78350f" : "#075985");
 const paySt = String(o.payment_status || o.razorpay_payment_status || "").toLowerCase(); const ordSt = String(o.status || "").toLowerCase(); const effectivelyPaid = Boolean(isPaid || ["paid", "captured", "razorpay_paid", "settled"].includes(paySt) || ["paid", "captured", "razorpay_paid", "settled"].includes(ordSt)); const showRetryPay = !effectivelyPaid && isPendingPay;
-const returnStageLabel = isReturnRejected ? "Return Rejected" : (effectivelyPaid && stage === "Payment Pending" ? "Ordered" : stage);
-const returnStageBg = isReturnRejected ? "#fee2e2" : (effectivelyPaid ? "#dcfce7" : stageBg);
-const returnStageColor = isReturnRejected ? "#991b1b" : (effectivelyPaid ? "#166534" : stageColor);
-return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${returnStageBg};color:${returnStageColor};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${escapeHtml(returnStageLabel)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : effectivelyPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : effectivelyPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${isReturnRejected ? "Return Rejected" : effectivelyPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${showRetryPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}${(!confirmed && !delivered && ["pending", "placed", "paid", "payment_pending"].includes(ordSt)) ? `<button class="btn-cancel-order" type="button" onclick="cancelBuyerOrder('${escapeAttr(o.id)}')">Cancel Order</button>` : ""}</div></div>${showRetryPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${showRetryPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!showRetryPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !showRetryPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
+const returnStageLabel = isReturnRejected ? "Rejected" : (effectivelyPaid && stage === "Payment Pending" ? "Ordered" : stage);
+const returnStageBg = isReturnRejected ? "#dc2626" : (effectivelyPaid ? "#dcfce7" : stageBg);
+const returnStageColor = isReturnRejected ? "#ffffff" : (effectivelyPaid ? "#166534" : stageColor);
+return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0, 8))}</strong> • <span class="badge" style="background:${returnStageBg};color:${returnStageColor};border:${isReturnRejected ? "1px solid #ef4444" : "none"};">${escapeHtml(returnStageLabel)}</span> • <span class="badge" style="background:${isReturnRejected ? "#fee2e2" : effectivelyPaid ? "#dcfce7" : "#fef3c7"};color:${isReturnRejected ? "#991b1b" : effectivelyPaid ? "#14532d" : "#78350f"};border:${isReturnRejected ? "1px solid #b91c1c" : "none"};">${isReturnRejected ? "Rejected" : effectivelyPaid ? "Payment Paid" : "Payment Pending"}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>₹${fmtMoney(o.total)}</strong>${showRetryPay ? `<button class="btn-amz btn-sm" type="button" onclick="retryPendingOrderPayment('${escapeAttr(o.id)}')">Retry Payment</button>` : delivered ? `<button class="btn-sm" type="button" onclick="openInvoice('${escapeAttr(o.id)}','invoice-box', false)">${t("print_pdf")}</button>${canCustomerRequestReturn(o) ? `<button class="btn-sm" type="button" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;" onclick="openReturnRequestModal('${escapeAttr(o.id)}')">Return (${getReturnDaysLeft(o)}d left)</button>` : renderReturnStatusBadge(o)}` : `<span class="badge" style="background:#f8fafc;color:#64748b;">डिलीवरी के बाद PDF</span>`}${(!confirmed && !delivered && ["pending", "placed", "paid", "payment_pending"].includes(ordSt)) ? `<button class="btn-cancel-order" type="button" onclick="cancelBuyerOrder('${escapeAttr(o.id)}')">Cancel Order</button>` : ""}</div></div>${showRetryPay ? "" : renderOrderDotTracker(o)}<div style="margin-top:8px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;"><span>${showRetryPay ? `Ref: <strong>${escapeHtml(o.order_code || o.id.slice(0, 8))}</strong>` : `Razorpay Paid: <strong>${escapeHtml(meta.utr)}</strong>`}</span>${!showRetryPay && confirmed && o.tracking_id ? `<span>Tracking ID: <strong>${escapeHtml(o.tracking_id)}</strong></span>${o.assigned_delivery_name ? `<span>Delivery: <strong>${escapeHtml(o.assigned_delivery_name)}</strong></span>` : ""}<span>Delivery OTP: ${otpReady ? `<span class="badge" style="background:#dcfce7;color:#14532d;">${escapeHtml(o.delivery_otp)}</span>` : `<span class="badge">${delivered ? "Delivered" : "Accept होने पर जनरेट होगा"}</span>`}</span>` : !showRetryPay ? `<span class="badge" style="background:#f1f5f9;color:#475569;">Tracking ID: सेलर कन्फ़र्म करने के बाद दिखेगी</span>` : `<span class="badge" style="background:#fef3c7;color:#78350f;">पेमेंट अटका हो तो Retry Payment दबाएं</span>`}</div>${renderReturnDetailsBox(o, "customer")}</div>`;
       }).join("");
     }
 
@@ -2986,6 +2992,53 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
       box.classList.remove("hidden"); box.innerHTML = buildInvoiceHtml(o, sellerOnly, targetId); box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
 
+
+    window.adminAssignPickupBoy = async (orderId) => {
+      const sel = $(`adm-pick-boy-${orderId}`);
+      const email = (sel?.value || "").trim();
+      if (!email) return alert("कृपया पिकअप के लिए डिलीवरी बॉय चुनें।");
+      const db = (deliveryBoys || []).find((d) => String(d.email || "").toLowerCase() === email.toLowerCase());
+      if (!db) return alert("चुना गया डिलीवरी बॉय नहीं मिला।");
+      const payload = {
+        delivery_mode: "admin_delivery",
+        commission_rate: COMMISSION_ADMIN_DELIVERY,
+        assigned_delivery_email: db.email,
+        assigned_delivery_name: db.name,
+        assigned_delivery_phone: db.phone || null,
+        pickup_status: "assigned",
+        status: "pickup_assigned"
+      };
+      const res = await runDbAction(
+        sb.from("orders").update(payload).eq("id", orderId),
+        `पिकअप के लिए ${db.name} को असाइन कर दिया गया है।`,
+        "admin-msg"
+      );
+      if (!res.ok) return;
+      saveWorkflowMeta(orderId, { delivery_mode: "admin_delivery", pickup_status: "assigned", assigned_delivery_email: db.email, assigned_delivery_name: db.name });
+      await loadAdmin();
+    };
+
+    window.confirmPickupDone = async (orderId) => {
+      const o = allOrders.find((x) => x.id === orderId);
+      if (!o) return;
+      const genTrk = o.tracking_id || ("AMC-TRK-" + Date.now().toString().slice(-6) + "-" + Math.floor(100 + Math.random() * 899));
+      const payload = {
+        tracking_id: genTrk,
+        seller_confirmed: true,
+        order_placed: true,
+        pickup_status: "picked_up",
+        status: "confirmed"
+      };
+      const res = await runDbAction(
+        sb.from("orders").update(payload).eq("id", orderId),
+        `पिकअप पूरा हुआ! ट्रैकिंग ID: ${genTrk} जनरेट हो गई है और ऑर्डर कन्फर्म हो गया है। यही ऑर्डर डिलीवरी के लिए आपके पास रहेगा।`,
+        "delivery-msg"
+      );
+      if (!res.ok) return;
+      saveWorkflowMeta(orderId, { pickup_status: "picked_up", confirmed: true, order_placed: true, tracking_id: genTrk });
+      await renderDeliveryDashboard();
+    };
+
     async function renderDeliveryDashboard() {
       const myEmail = (currentUser?.email || "").trim().toLowerCase(), orders = await safeSelect("orders", (q) => q.order("created_at", { ascending: false }));
       allOrders = orders;
@@ -2998,7 +3051,7 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
         const itemsText = (o.items || []).map((it) => `${it.title} ×${it.qty || 1}`).join(", ") || (o.title || "-");
         const phoneText = [meta.phone, meta.altPhone].filter((v) => v && v !== "-").join(" / ") || "-";
         const telHref = (meta.phone || "").replace(/[^\d+]/g, "");
-        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong> • Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span><p style="margin:6px 0;"><strong>Products:</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Customer:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Address:</strong> ${escapeHtml(meta.address)} (${escapeHtml(meta.pincode)})</p>${done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>
+        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong> • Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span><p style="margin:6px 0;"><strong>Products:</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Customer:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Address:</strong> ${escapeHtml(meta.address)} (${escapeHtml(meta.pincode)})</p>${done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : (!o.seller_confirmed || !o.tracking_id) ? `<button class="btn-ok" type="button" onclick="confirmPickupDone('${escapeAttr(o.id)}')">पिकअप पूरा करें (Tracking ID जनरेट करें)</button>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>
 `}</div>`;
       }).join("");
     }
@@ -3296,7 +3349,7 @@ const payload = {
               <option value="admin_delivery" ${modeVal === "admin_delivery" ? "selected" : ""}>Admin Delivery Boy (4%)</option>
               <option value="custom_delivery" ${modeVal === "custom_delivery" ? "selected" : ""}>Custom Delivery (नाम लिखें)</option>
             </select>
-            <select id="sdb-${escapeAttr(o.id)}" class="field ${modeVal === "admin_delivery" ? "" : "hidden"}" style="width:auto;" ${confirmed ? "disabled" : ""}>${dbOptions}</select>
+            <span id="sdb-${escapeAttr(o.id)}" class="${modeVal === "admin_delivery" ? "" : "hidden"}" style="font-size:12px;color:#1e3a8a;background:#dbeafe;padding:6px 10px;border-radius:7px;font-weight:700;">एडमिन डिलीवरी बॉय असाइन करेगा (पिकअप के लिए)</span>
             <span id="scustom-wrap-${escapeAttr(o.id)}" class="${modeVal === "custom_delivery" ? "" : "hidden"}" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
               <input id="scustom-name-${escapeAttr(o.id)}" class="field" style="width:auto;min-width:180px;" placeholder="डिलीवरी बॉय / कूरियर का नाम *" value="${escapeAttr(customNameVal)}" ${confirmed ? "disabled" : ""} />
               <input id="scustom-phone-${escapeAttr(o.id)}" class="field" style="width:auto;min-width:135px;" placeholder="मोबाइल (वैकल्पिक)" value="${escapeAttr(customPhoneVal)}" ${confirmed ? "disabled" : ""} />
@@ -3341,7 +3394,7 @@ window.getNormReturnStatus = (o) => {
   const st = String(raw).trim().toLowerCase();
   if (["return_requested", "pending", "requested"].includes(st)) return "requested";
   if (["accepted", "return_accepted", "approved"].includes(st)) return "approved";
-  if (["return_rejected", "declined", "rejected"].includes(st)) return "rejected";
+  if (["return_rejected", "declined", "rejected", "rijected"].includes(st)) return "rejected";
   return st;
 };
 
@@ -3368,7 +3421,7 @@ window.getReturnBadgeHtml = (o) => {
     const reasonHtml = reason
       ? `<div style="margin-top:4px;padding:6px 8px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;font-size:12px;font-weight:600;">Rejected — कारण: ${escapeHtml(String(reason))}</div>`
       : "";
-    return `<span style="background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">Rejected</span>${reasonHtml}`;
+    return `<span class="badge badge-rejected" style="background:#dc2626!important;color:#ffffff!important;border:1px solid #b91c1c!important;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;">Rejected</span>${reasonHtml}`;
   }
   return `<span style="background:#e5e7eb;color:#111827;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;">${escapeHtml(st)}</span>`;
 };
@@ -3485,17 +3538,23 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
 
     window.confirmSellerOrder = async (orderId) => {
       const o = allOrders.find((x) => x.id === orderId); if (!o || o.seller_confirmed) return;
-      const trackingId = ($(`trk-${orderId}`)?.value || "").trim();
-      if (!trackingId) return alert("कृपया पहले ट्रैकिंग ID लिखें — ऑटो जनरेट नहीं होगी।");
-
       const modeSel = $(`dmode-${orderId}`)?.value || "self_delivery";
+      const trackingId = ($(`trk-${orderId}`)?.value || "").trim();
+
+      if (modeSel !== "admin_delivery" && !trackingId) {
+        return alert("कृपया पहले ट्रैकिंग ID लिखें — ऑटो जनरेट नहीं होगी।");
+      }
+
       let assignedEmail = null, assignedName = null, assignedPhone = null, commRate = COMMISSION_SELF_DELIVERY;
+      let nextStatus = "confirmed";
+      let sellerConfirmed = true;
+      let okMsg = `ऑर्डर कन्फर्म हो गया! Tracking ID: ${trackingId} — अब 'ऑर्डर प्लेस' बटन दबाएं।`;
 
       if (modeSel === "admin_delivery") {
-        const dbEmail = ($(`sdb-${orderId}`)?.value || "").trim();
-        const db = deliveryBoys.find((d) => (d.email || "").toLowerCase() === dbEmail.toLowerCase());
-        if (!db) return alert("कृपया एडमिन द्वारा जोड़ा गया डिलीवरी बॉय चुनें।");
-        assignedEmail = db.email; assignedName = db.name; assignedPhone = db.phone || null; commRate = COMMISSION_ADMIN_DELIVERY;
+        commRate = COMMISSION_ADMIN_DELIVERY;
+        nextStatus = "awaiting_pickup";
+        sellerConfirmed = false;
+        okMsg = "एडमिन डिलीवरी बॉय को पिकअप के लिए असाइन करेगा। पिकअप होने के बाद ट्रैकिंग ID जनरेट होगी और ऑर्डर कन्फर्म होगा।";
       } else if (modeSel === "custom_delivery") {
         const customName = ($(`scustom-name-${orderId}`)?.value || "").trim();
         const customPhone = ($(`scustom-phone-${orderId}`)?.value || "").trim();
@@ -3507,13 +3566,20 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
       (o.items || []).forEach((it, idx) => { const val = ($(`ser-${orderId}-${idx}`)?.value || "").trim(); if (val) serialMap[`${it.id}_${idx}`] = val; });
 
       const payload = {
-        seller_confirmed: true, tracking_id: trackingId, serial_numbers: serialMap,
-        delivery_mode: modeSel, commission_rate: commRate,
-        assigned_delivery_email: assignedEmail, assigned_delivery_name: assignedName, assigned_delivery_phone: assignedPhone,
-        status: "confirmed"
+        seller_confirmed: sellerConfirmed,
+        tracking_id: trackingId || o.tracking_id || null,
+        serial_numbers: serialMap,
+        delivery_mode: modeSel,
+        commission_rate: commRate,
+        assigned_delivery_email: assignedEmail,
+        assigned_delivery_name: assignedName,
+        assigned_delivery_phone: assignedPhone,
+        status: nextStatus
       };
-      const res = await runDbAction(sb.from("orders").update(payload).eq("id", orderId), `ऑर्डर कन्फर्म हो गया! Tracking ID: ${trackingId} — अब 'ऑर्डर प्लेस' बटन दबाएं।`, "seller-new-orders-msg");
-      if (!res.ok) return; saveWorkflowMeta(orderId, { delivery_mode: modeSel, confirmed: true }); await renderSellerDashboard();
+      const res = await runDbAction(sb.from("orders").update(payload).eq("id", orderId), okMsg, "seller-new-orders-msg");
+      if (!res.ok) return;
+      saveWorkflowMeta(orderId, { delivery_mode: modeSel, confirmed: sellerConfirmed, awaiting_pickup: modeSel === "admin_delivery" });
+      await renderSellerDashboard();
     };
 
     window.placeSellerOrder = async (orderId) => {
