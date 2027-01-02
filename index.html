@@ -984,7 +984,19 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
       <div class="kpis">
         <div class="kpi"><small data-i18n="today_orders">आज के ऑर्डर्स</small><strong id="del-today-count">0</strong></div>
         <div class="kpi"><small data-i18n="pending_del">पेंडिंग डिलीवरी</small><strong id="del-pending-count">0</strong></div>
-        <div class="kpi"><small data-i18n="done_del">सफल डिलीवरी</small><strong id="del-done-count">0</strong></div>
+        <div class="kpi"><small id="del-done-label">सफल डिलीवरी (चुनी अवधि)</small><strong id="del-done-count">0</strong></div>
+      </div>
+      <div class="card" style="margin:10px 0;padding:12px;">
+        <strong>डिलीवर ऑर्डर की तारीख के अनुसार रिपोर्ट</strong>
+        <div class="form-grid" style="margin-top:8px;">
+          <div><label class="field-label" for="del-date-from">किस तारीख से (From)</label><input class="field" type="date" id="del-date-from" /></div>
+          <div><label class="field-label" for="del-date-to">किस तारीख तक (To)</label><input class="field" type="date" id="del-date-to" /></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn-ok" id="del-date-apply" type="button">रिपोर्ट देखें</button>
+          <button class="btn-muted" id="del-date-reset" type="button">सभी तारीखें दिखाएँ</button>
+        </div>
+        <div id="del-date-summary" class="msg" style="margin-top:8px;">सभी डिलीवर ऑर्डर दिखाए जा रहे हैं।</div>
       </div>
       <div id="delivery-orders-area">...</div>
       <div id="delivery-msg" class="msg hidden"></div>
@@ -3110,41 +3122,76 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
       await renderDeliveryDashboard();
     };
 
-    // Return pickup is a separate workflow from the original customer delivery.
-    window.confirmReturnPickupDone = async (orderId) => {
-      const o = (allOrders || []).find(x => String(x.id) === String(orderId));
-      if (!o) return alert("Return Pickup ऑर्डर नहीं मिला। Refresh करके दोबारा कोशिश करें।");
-      if (!confirm("क्या आपने ग्राहक से Return प्रोडक्ट पिकअप कर लिया है?")) return;
-      const payload = { pickup_status: "pickup_done", replacement_status: "pickup_done" };
-      const res = await runDbAction(
-        sb.from("orders").update(payload).eq("id", orderId),
-        "Return Pickup Done सेव हो गया है। Seller अब Re-delivery प्रक्रिया आगे बढ़ा सकता है।",
-        "delivery-msg"
-      );
-      if (!res.ok) return;
-      allOrders = (allOrders || []).map(x => String(x.id) === String(orderId) ? { ...x, ...payload } : x);
-      saveWorkflowMeta(orderId, payload);
-      await renderDeliveryDashboard();
-    };
-
     async function renderDeliveryDashboard() {
-      const myEmail = (currentUser?.email || "").trim().toLowerCase(), orders = await safeSelect("orders", (q) => q.order("created_at", { ascending: false }));
+      const myEmail = (currentUser?.email || "").trim().toLowerCase();
+      const myDeliveryBoyId = deliveryProfile?.id ? String(deliveryProfile.id) : "";
+      const orders = await safeSelect("orders", (q) => q.order("created_at", { ascending: false }));
       allOrders = orders;
-      const mine = orders.filter((o) => (o.assigned_delivery_email || "").trim().toLowerCase() === myEmail), todayStr = new Date().toISOString().slice(0, 10);
+      // Normal delivery assignments use assigned_delivery_email; return pickups use pickup_boy_id.
+      const mine = orders.filter((o) =>
+        (o.assigned_delivery_email || "").trim().toLowerCase() === myEmail ||
+        (myDeliveryBoyId && String(o.pickup_boy_id || "") === myDeliveryBoyId)
+      );
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const fromDate = $("del-date-from")?.value || "";
+      const toDate = $("del-date-to")?.value || "";
+      const deliveredDate = (o) => {
+        const raw = o.delivered_at || o.delivery_completed_at || o.updated_at || "";
+        if (!raw) return "";
+        const dt = new Date(raw);
+        return Number.isNaN(dt.getTime()) ? String(raw).slice(0, 10) : dt.toISOString().slice(0, 10);
+      };
+      const isInSelectedDeliveredRange = (o) => {
+        if (!isOrderDelivered(o)) return false;
+        const day = deliveredDate(o);
+        if (!day) return false;
+        return (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
+      };
+      const deliveredInRange = mine.filter(isInSelectedDeliveredRange);
+      const pendingMine = mine.filter((o) => !isOrderDelivered(o));
+      const visibleMine = [...pendingMine, ...deliveredInRange].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
       $("del-today-count").textContent = mine.filter((o) => (o.created_at || "").slice(0, 10) === todayStr).length;
-      $("del-pending-count").textContent = mine.filter((o) => !isOrderDelivered(o)).length;
-      $("del-done-count").textContent = mine.filter((o) => isOrderDelivered(o)).length;
-      $("delivery-orders-area").innerHTML = !mine.length ? `<div class="warn-bar">No orders for ${escapeHtml(myEmail)}.</div>` : mine.map((o) => {
+      $("del-pending-count").textContent = pendingMine.length;
+      $("del-done-count").textContent = deliveredInRange.length;
+      $("del-date-summary").textContent = `चुनी अवधि ${fromDate || "शुरुआत"} से ${toDate || "आज तक"}: ${deliveredInRange.length} ऑर्डर डिलीवर हुए।`;
+      $("delivery-orders-area").innerHTML = !visibleMine.length ? `<div class="warn-bar">इस तारीख की अवधि में कोई डिलीवर ऑर्डर नहीं मिला और कोई पेंडिंग ऑर्डर भी नहीं है।</div>` : visibleMine.map((o) => {
         const meta = extractOrderMeta(o), done = isOrderDelivered(o), accepted = Boolean(o.delivery_accepted_by_boy);
-        const isReturnPickup = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && ["approved", "accepted", "return_accepted"].includes(String(o.return_status || "").toLowerCase());
-        const returnPickupDone = ["pickup_done", "completed"].includes(String(o.pickup_status || "").toLowerCase());
+        const isReturnPickup = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && String(o.pickup_boy_id || "") === myDeliveryBoyId;
+        const pickupDone = ["pickup_done", "picked_up", "completed"].includes(String(o.pickup_status || "").toLowerCase());
         const itemsText = (o.items || []).map((it) => `${it.title} ×${it.qty || 1}`).join(", ") || (o.title || "-");
         const phoneText = [meta.phone, meta.altPhone].filter((v) => v && v !== "-").join(" / ") || "-";
         const telHref = (meta.phone || "").replace(/[^\d+]/g, "");
-        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.id.slice(0,8))}</strong> • ${isReturnPickup ? `<span class="badge" style="background:#fef3c7;color:#92400e;">RETURN PICKUP</span>` : `Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong>`} • <span class="badge">${isReturnPickup ? (returnPickupDone ? "PICKUP DONE" : "PICKUP ASSIGNED") : done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span><p style="margin:6px 0;"><strong>Products:</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Customer:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Address:</strong> ${escapeHtml(meta.address)} (${escapeHtml(meta.pincode)})</p>${isReturnPickup ? (returnPickupDone ? `<div style="color:var(--ok);font-weight:700;">✓ Return Pickup Done</div>` : `<button class="btn-ok" type="button" onclick="confirmReturnPickupDone('${escapeAttr(o.id)}')">Return Pickup Done</button>`) : done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : (!o.seller_confirmed || !o.tracking_id) ? `<button class="btn-ok" type="button" onclick="confirmPickupDone('${escapeAttr(o.id)}')">पिकअप पूरा करें (Tracking ID जनरेट करें)</button>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>`}</div>`;
+        const deliveryStamp = done ? (o.delivered_at || o.delivery_completed_at || o.updated_at || "") : (o.created_at || "");
+        const deliveryDateText = deliveryStamp ? new Date(deliveryStamp).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) : "-";
+        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0,8))}</strong> • ${isReturnPickup ? `Return Pickup • <span class="badge">${pickupDone ? "PICKUP DONE" : "PICKUP ASSIGNED"}</span>` : `Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span>`}<p style="margin:6px 0;"><strong>Delivery Date & Time:</strong> ${escapeHtml(deliveryDateText)}</p><p style="margin:6px 0;"><strong>Product(s):</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Buyer Name:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Delivery Address:</strong> ${escapeHtml(meta.address)}${meta.district && meta.district !== "-" ? `, ${escapeHtml(meta.district)}` : ""} ${meta.pincode && meta.pincode !== "-" ? `(${escapeHtml(meta.pincode)})` : ""}</p>${isReturnPickup ? (pickupDone ? `<div style="color:var(--ok);font-weight:700;">Return pickup completed</div>` : `<button class="btn-ok" type="button" onclick="markReturnPickupDoneByDeliveryBoy('${escapeAttr(o.id)}')">Return Pickup Done</button>`) : done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : (!o.seller_confirmed || !o.tracking_id) ? `<button class="btn-ok" type="button" onclick="confirmPickupDone('${escapeAttr(o.id)}')">पिकअप पूरा करें (Tracking ID जनरेट करें)</button>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>`}</div>`;
       }).join("");
     }
     $("refresh-delivery-btn").onclick = () => renderDeliveryDashboard();
+    $("del-date-apply").onclick = () => {
+      const fromDate = $("del-date-from")?.value || "", toDate = $("del-date-to")?.value || "";
+      if (fromDate && toDate && fromDate > toDate) { alert("From तारीख, To तारीख से बड़ी नहीं हो सकती।"); return; }
+      renderDeliveryDashboard();
+    };
+    $("del-date-reset").onclick = () => {
+      if ($("del-date-from")) $("del-date-from").value = "";
+      if ($("del-date-to")) $("del-date-to").value = "";
+      renderDeliveryDashboard();
+    };
+
+    window.markReturnPickupDoneByDeliveryBoy = async (orderId) => {
+      const row = (allOrders || []).find(o => String(o.id) === String(orderId));
+      if (!row || !deliveryProfile || String(row.pickup_boy_id || "") !== String(deliveryProfile.id)) {
+        alert("यह Return Pickup आपके अकाउंट को असाइन नहीं है।"); return;
+      }
+      const payload = { pickup_status: "pickup_done", replacement_status: "pickup_done" };
+      const { data, error } = await sb.from("orders").update(payload).eq("id", orderId)
+        .eq("pickup_boy_id", deliveryProfile.id).select("id,pickup_status,replacement_status");
+      if (error) { alert("Pickup status सेव नहीं हुआ: " + error.message); return; }
+      if (!Array.isArray(data) || !data.length) { alert("Pickup status अपडेट नहीं हुआ। Supabase UPDATE RLS policy जाँचें।"); return; }
+      allOrders = (allOrders || []).map(o => String(o.id) === String(orderId) ? { ...o, ...payload } : o);
+      await renderDeliveryDashboard();
+      alert("Return Pickup Done सफलतापूर्वक सेव हो गया।");
+    };
 
     window.acceptOutForDelivery = async (orderId) => {
       const otp = genDeliveryOtp(), o = allOrders.find((x) => x.id === orderId);
@@ -3836,11 +3883,10 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
         pickup_boy_id: boy.id,
         pickup_person_name: boy.name || "Admin Delivery Boy",
         pickup_person_phone: boy.phone || "",
-        pickup_status: "assigned",
-        delivery_mode: "admin_delivery",
-        assigned_delivery_email: boy.email,
+        assigned_delivery_email: boy.email || null,
         assigned_delivery_name: boy.name || "Admin Delivery Boy",
-        assigned_delivery_phone: boy.phone || null
+        assigned_delivery_phone: boy.phone || null,
+        pickup_status: "assigned"
       };
       try {
         const { data, error } = await sb.from("orders").update(patch).eq("id", orderId).select("id,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_status");
