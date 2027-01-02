@@ -1207,7 +1207,7 @@ body:not(.seller-view):not(.admin-view):not([data-role="seller"]):not([data-role
       <div id="admin-ledger-summary" class="kpis" style="margin-top:10px;"></div>
       <div id="admin-seller-folders" class="folder-list"></div>
 <div class="card" id="admin-return-box" style="margin-top:16px;">
-  <h4 style="margin:0 0 8px;">Admin Return Resolution (7-Day Policy)</h4>
+  <h4 style="margin:0 0 8px;">Admin Return Resolution (7-Day Policy) <span id="admin-return-notification-badge" class="badge" style="display:none;background:#dc2626;color:#fff;margin-left:6px;">0 नई Pickup सूचना</span></h4>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
     <input id="admin-ret-order-id" class="field" type="text" placeholder="Order ID / Invoice / Order Code डालें" style="max-width:280px;">
     <button class="btn-amz btn-sm" type="button" onclick="adminOpenReturnByInput()">Open Return</button>
@@ -1884,12 +1884,9 @@ window.assignReturnPickup = async function(order, cfg) {
   const baseAmt = Number(order.total_amount || order.total || order.subtotal || 0);
   const rate = mode === "admin_boy" ? 6 : 0;
   const fee = Number(((baseAmt * rate) / 100).toFixed(2));
-
-  const payload = {
+  return {
     return_status: "approved",
-    replacement_status: order.replacement_status && order.replacement_status !== "none"
-      ? order.replacement_status
-      : "pending",
+    replacement_status: order.replacement_status && order.replacement_status !== "none" ? order.replacement_status : "pending",
     pickup_mode: mode,
     pickup_boy_id: mode === "admin_boy" ? (cfg.boyId || null) : null,
     pickup_person_name: mode === "seller_self" ? "Self Pickup" : String(cfg.name || "").trim(),
@@ -1906,11 +1903,6 @@ window.assignReturnPickup = async function(order, cfg) {
       order_number: order.order_number || order.id
     } : null
   };
-
-  if (typeof window.updateOrderRecord === "function") {
-    await window.updateOrderRecord(order.id, payload);
-  }
-  return payload;
 };
 
 window.placeRedeliveryOrder = async function(orderId, trackingId) {
@@ -1950,42 +1942,39 @@ window.placeRedeliveryOrder = async function(orderId, trackingId) {
 };
 
 window.handleReturnPickupAction = async function(orderId, mode) {
-  const ordersList = Array.isArray(window.allOrders) ? window.allOrders : [];
+  const ordersList = Array.isArray(window.allOrders) ? window.allOrders : (Array.isArray(allOrders) ? allOrders : []);
   const order = ordersList.find(x => String(x.id) === String(orderId)) || { id: orderId };
-  let cfg = { mode };
-
-  if (mode === "admin_boy") {
-    cfg = { mode, boyId: null, name: "Admin Delivery Boy", phone: "", note: "Admin pickup (6% fee)" };
-  } else if (mode === "custom") {
+  let cfg;
+  if (mode === "admin_boy") cfg = { mode, boyId: null, name: "Admin Pickup — Awaiting Admin Assignment", phone: "", note: "Admin pickup requested; delivery boy assignment pending (6% pickup fee)" };
+  else if (mode === "custom") {
     const name = prompt("Custom Pickup Person का नाम (वैकल्पिक):") || "Custom Pickup";
     const phone = prompt("Custom Pickup Person का फ़ोन (वैकल्पिक):") || "";
     cfg = { mode, name, phone, note: "Custom pickup (0% fee)" };
-  } else {
-    cfg = { mode: "seller_self", name: "Self Pickup", phone: "", note: "Self pickup (0% fee)" };
-  }
+  } else cfg = { mode: "seller_self", name: "Self Pickup", phone: "", note: "Self pickup (0% fee)" };
 
-  if (typeof window.assignReturnPickup === "function") {
-    const res = await window.assignReturnPickup(order, cfg);
-    if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, res);
-    allOrders = (allOrders || []).map((o) => (String(o.id) === String(orderId) ? { ...o, ...res } : o));
-    if (Array.isArray(window.myOrders)) {
-      window.myOrders = window.myOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...res } : o));
-    }
-    try {
-      if (typeof sb !== "undefined" && sb) {
-        await sb.from("orders").update(res).eq("id", orderId);
+  const patch = await window.assignReturnPickup(order, cfg);
+  const client = (typeof sb !== "undefined" && sb) ? sb : null;
+  if (!client) { alert("डेटाबेस कनेक्शन उपलब्ध नहीं है। Pickup असाइन नहीं हुआ।"); return; }
+  try {
+    const { data, error } = await client.from("orders").update(patch).eq("id", orderId).select("id,return_status,pickup_mode,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_status");
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.length) throw new Error("डेटाबेस में ऑर्डर अपडेट नहीं हुआ। Seller orders UPDATE RLS policy जाँचें।");
+    const saved = data[0];
+    const merge = (list) => Array.isArray(list) ? list.map(o => String(o.id) === String(orderId) ? { ...o, ...patch } : o) : list;
+    allOrders = merge(allOrders) || [];
+    if (Array.isArray(window.myOrders)) window.myOrders = merge(window.myOrders);
+    saveWorkflowMeta(orderId, patch);
+    if (typeof renderSellerReturns === "function") renderSellerReturns(window.myOrders || allOrders);
+    if (mode === "admin_boy") {
+      if (typeof triggerEmailNotification === "function") {
+        try { await triggerEmailNotification({ type: "return_pickup_admin", invoice: order.invoice_number || order.order_code || orderId, admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "", total: order.total || order.total_amount || 0 }); }
+        catch (notifyErr) { console.warn("Admin pickup email notification failed; dashboard queue remains available:", notifyErr); }
       }
-    } catch (err) { console.warn("assignReturnPickup DB sync warning:", err); }
-    if (mode === "admin_boy" && typeof triggerEmailNotification === "function") {
-      await triggerEmailNotification({
-        type: "return_pickup_admin",
-        invoice: order.invoice_number || order.order_code || orderId,
-        admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "",
-        total: order.total || order.total_amount || 0
-      });
-    }
-    if (typeof renderSellerReturns === "function") renderSellerReturns();
-    alert(mode === "admin_boy" ? "Admin Delivery Boy के लिए पिकअप असाइन हो गया (6% कमीशन)। एडमिन को नोटिफिकेशन भेज दिया गया है।" : "पिकअप असाइन हो गया (0% कमीशन)।");
+      alert("Pickup request डेटाबेस में सेव हो गई है। Admin Dashboard में Delivery Boy Assign करने की स्थायी सूचना दिखाई देगी।");
+    } else alert("पिकअप डेटाबेस में सेव होकर असाइन हो गया (0% कमीशन)।");
+  } catch (err) {
+    console.error("Return pickup persistence failed:", err);
+    alert("Pickup request सेव नहीं हुई।\n" + (err?.message || String(err)));
   }
 };
 
@@ -2210,7 +2199,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
         if (currentUser?.id) {
           const { data: returnRows, error: returnError } = await sb
             .from("orders")
-            .select("id,order_code,seller_id,return_status,return_reason,return_comment,return_photos,return_requested_at,return_decision_by,return_decision_reason,return_decided_at,replacement_status,replacement_tracking_id")
+            .select("id,order_code,seller_id,return_status,return_reason,return_comment,return_photos,return_requested_at,return_decision_by,return_decision_reason,return_decided_at,return_rejection_reason,return_rejected_by,return_resolved_at,replacement_status,replacement_tracking_id,pickup_mode,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_note,pickup_commission_rate,pickup_commission_amount,pickup_status,buyer_pickup_snapshot")
             .eq("seller_id", currentUser.id);
           if (returnError) console.warn("Seller return fields fetch error:", returnError);
           else if (Array.isArray(returnRows) && returnRows.length) {
@@ -2727,8 +2716,8 @@ function getReturnInfo(o) {
     photos: Array.isArray(o.return_photos) ? o.return_photos : (Array.isArray(wf.return_photos) ? wf.return_photos : []),
     requestedAt: o.return_requested_at || wf.return_requested_at || "",
     decisionBy: o.return_decision_by || wf.return_decision_by || "",
-    decisionReason: o.return_decision_reason || wf.return_decision_reason || "",
-    decidedAt: o.return_decided_at || wf.return_decided_at || "",
+    decisionReason: o.return_decision_reason || o.return_rejection_reason || wf.return_decision_reason || wf.return_rejection_reason || "",
+    decidedAt: o.return_decided_at || o.return_resolved_at || wf.return_decided_at || wf.return_resolved_at || "",
     deliveredAt: o.delivered_at || wf.delivered_at || o.updated_at || o.created_at || "", 
     replacementStatus: o.replacement_status || wf.replacement_status || "none",
     replacementTrackingId: o.replacement_tracking_id || wf.replacement_tracking_id || ""
@@ -2952,41 +2941,58 @@ function closeReturnDecisionModal() {
 }
 
 async function submitReturnDecision() {
-  const orderId = $("ret-dec-order-id").value;
-  const action = $("ret-dec-action").value;
+  const orderId = String($("ret-dec-order-id").value || "").trim();
+  const action = String($("ret-dec-action").value || "").trim().toLowerCase();
   const role = $("ret-dec-role").value;
   const decisionReason = $("ret-dec-reason").value.trim();
-  if (!decisionReason) { alert("कृपया कारण / टिप्पणी लिखें।"); return; }
-
-  const patch = {
-    return_status: action,
-    return_decision_by: role === "admin" ? "Admin" : "Seller",
-    return_decision_reason: decisionReason,
-    return_decided_at: new Date().toISOString()
-  };
-  saveWorkflowMeta(orderId, patch);
-allOrders = allOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...patch } : o));
-
-try {
-  const client = (typeof sb !== "undefined" && sb) ? sb : null;
-  if (client) {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(orderId || ""));
-    let q = client.from("orders").update(patch);
-    q = isUuid ? q.eq("id", orderId) : q.eq("order_code", orderId);
-    const { error } = await q;
-    if (error) {
-      console.warn("Supabase return update error:", error);
-    }
+  if (!orderId || !["approved", "rejected"].includes(action)) {
+    alert("रिटर्न अनुरोध या निर्णय सही नहीं है। कृपया पेज रीफ्रेश करके दोबारा कोशिश करें।"); return;
   }
-} catch (err) {
-  console.warn("Supabase return update skipped:", err);
-}
-
-
-  closeReturnDecisionModal();
-  alert(action === "approved" ? "रिटर्न रिक्वेस्ट एक्सेप्ट कर ली गई है।" : "रिटर्न रिक्वेस्ट रिजेक्ट कर दी गई है।");
-  if (role === "admin" && typeof loadAdmin === "function") loadAdmin();
-  else if (typeof renderSellerDashboard === "function") renderSellerDashboard();
+  if (action === "rejected" && decisionReason.length < 10) {
+    alert("रिजेक्ट करने का कारण कम-से-कम 10 अक्षरों का होना चाहिए।"); $("ret-dec-reason").focus(); return;
+  }
+  if (action === "approved" && !decisionReason) { alert("कृपया कारण / टिप्पणी लिखें।"); return; }
+  const submitBtn = $("ret-dec-submit-btn");
+  if (submitBtn?.disabled) return;
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "सेव हो रहा है..."; }
+  try {
+    const client = (typeof sb !== "undefined" && sb) ? sb : null;
+    if (!client || typeof client.rpc !== "function") throw new Error("Supabase RPC कनेक्शन उपलब्ध नहीं है। निर्णय सेव नहीं हुआ।");
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+    if (!isUuid) throw new Error("ऑर्डर की UUID ID नहीं मिली। कृपया पेज रीफ्रेश करके दोबारा कोशिश करें।");
+    const { data, error } = await client.rpc("review_order_return_private_v2", {
+      p_order_id: orderId,
+      p_decision: action,
+      p_rejection_reason: action === "rejected" ? decisionReason : null
+    });
+    if (error) throw error;
+    const saved = Array.isArray(data) ? data[0] : data;
+    if (!saved || String(saved.order_id) !== orderId || String(saved.return_status || "").toLowerCase() !== action) {
+      throw new Error("डेटाबेस से Return Status की पुष्टि नहीं हुई। पेज रीफ्रेश करके स्थिति जाँचें।");
+    }
+    const savedPatch = {
+      return_status: saved.return_status,
+      return_rejection_reason: saved.return_rejection_reason || "",
+      return_rejected_by: saved.return_rejected_by || "",
+      return_resolved_at: saved.return_resolved_at || "",
+      return_decision_reason: saved.return_rejection_reason || decisionReason || "",
+      return_decision_by: saved.return_rejected_by || (role === "admin" ? "Admin" : "Seller"),
+      return_decided_at: saved.return_resolved_at || new Date().toISOString()
+    };
+    const merge = (list) => Array.isArray(list) ? list.map(o => String(o.id) === orderId ? { ...o, ...savedPatch } : o) : list;
+    allOrders = merge(allOrders) || [];
+    if (Array.isArray(window.myOrders)) window.myOrders = merge(window.myOrders);
+    saveWorkflowMeta(orderId, savedPatch);
+    closeReturnDecisionModal();
+    alert(action === "approved" ? "रिटर्न रिक्वेस्ट स्वीकार कर ली गई है।" : "रिटर्न रिक्वेस्ट डेटाबेस में रिजेक्ट सेव हो गई है। Buyer और Seller को Rejected स्थिति दिखाई देगी।");
+    if (role === "admin" && typeof loadAdmin === "function") await loadAdmin();
+    else if (typeof renderSellerDashboard === "function") await renderSellerDashboard();
+  } catch (err) {
+    console.error("Return decision could not be persisted:", err);
+    alert("Return का निर्णय डेटाबेस में सेव नहीं हुआ।\n" + (err?.message || String(err)));
+  } finally {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = action === "approved" ? "Accept Return" : "Reject Return"; }
+  }
 }
 
     async function renderCustomerOrders() {
@@ -3775,6 +3781,61 @@ if (typeof window.updateSellerReturnsBadge === "function") window.updateSellerRe
       if (res.error) { m.className = "msg err"; m.textContent = res.error.message; return; }
       savePayoutMeta(res.data?.id ? String(res.data.id) : `${row.seller_id}_${paidAt}_${utr}`, { periodFrom, periodTo, utr });
       m.className = "msg ok"; m.textContent = `Payout सेव हो गया! (UTR: ${utr})`; $("pay-utr").value = ""; await loadAdmin();
+    };
+
+    // Persistent Admin pickup notification queue: source of truth is the orders table.
+    window.renderAdminReturnQueue = function() {
+      const box = document.getElementById("admin-return-queue");
+      if (!box) return;
+      const rows = (Array.isArray(allOrders) ? allOrders : []).filter(o => {
+        const st = String(o.return_status || "").toLowerCase();
+        const mode = String(o.pickup_mode || "").toLowerCase();
+        const ps = String(o.pickup_status || "").toLowerCase();
+        return ["approved", "accepted", "return_accepted"].includes(st) && mode === "admin_boy" && !["pickup_done", "completed"].includes(ps);
+      }).sort((a,b) => new Date(b.return_decided_at || b.return_requested_at || b.updated_at || 0) - new Date(a.return_decided_at || a.return_requested_at || a.updated_at || 0));
+      const pending = rows.filter(o => !o.pickup_boy_id);
+      const badge = document.getElementById("admin-return-notification-badge");
+      if (badge) { badge.textContent = `${pending.length} नई Pickup सूचना`; badge.style.display = pending.length ? "inline-block" : "none"; }
+      if (!rows.length) { box.innerHTML = '<div class="warn-bar">अभी कोई Admin Delivery Boy Return Pickup अनुरोध नहीं है। नए अनुरोध यहाँ Refresh के बाद भी दिखाई देंगे।</div>'; return; }
+      const activeBoys = (Array.isArray(deliveryBoys) ? deliveryBoys : []).filter(b => b.active !== false);
+      box.innerHTML = rows.map(o => {
+        const orderLabel = o.invoice_number || o.order_code || o.order_no || o.id;
+        const assigned = Boolean(o.pickup_boy_id);
+        const boyOptions = '<option value="">-- Delivery Boy चुनें --</option>' + activeBoys.map(b => `<option value="${escapeAttr(b.id)}" ${String(o.pickup_boy_id || "") === String(b.id) ? "selected" : ""}>${escapeHtml(b.name)} • ${escapeHtml(b.phone || b.email || "")}</option>`).join("");
+        return `<div style="border:1px solid ${assigned ? '#bbf7d0' : '#fbbf24'};background:${assigned ? '#f0fdf4' : '#fffbeb'};border-radius:9px;padding:10px;margin:8px 0;">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;"><strong>Order #${escapeHtml(orderLabel)}</strong><span class="badge" style="background:${assigned ? '#dcfce7' : '#fef3c7'};color:${assigned ? '#166534' : '#92400e'};">${assigned ? 'Delivery Boy Assigned' : 'New — Assign Delivery Boy'}</span></div>
+          <div style="font-size:12px;margin:6px 0;color:#334155;">Return: ${escapeHtml(o.return_reason || '-')} • Pickup Fee: ₹${fmtMoney(o.pickup_commission_amount || 0)} (6%)</div>
+          ${assigned ? `<div style="font-size:12px;color:#166534;margin-bottom:6px;">Assigned: <strong>${escapeHtml(o.pickup_person_name || 'Delivery Boy')}</strong> ${escapeHtml(o.pickup_person_phone || '')}</div>` : `<div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;"><select id="admin-return-boy-${escapeAttr(o.id)}" class="field" style="max-width:300px;">${boyOptions}</select><button class="btn-ok btn-sm" type="button" onclick="window.adminAssignReturnPickupBoy('${escapeAttr(o.id)}')" ${activeBoys.length ? '' : 'disabled'}>Assign Delivery Boy</button></div>${activeBoys.length ? '' : '<div style="font-size:12px;color:#92400e;margin-top:5px;">पहले Admin Control में एक Active Delivery Boy जोड़ें।</div>'}`}
+        </div>`;
+      }).join("");
+    };
+
+    window.adminAssignReturnPickupBoy = async function(orderId) {
+      const select = document.getElementById(`admin-return-boy-${orderId}`);
+      const boy = (Array.isArray(deliveryBoys) ? deliveryBoys : []).find(b => String(b.id) === String(select?.value || ""));
+      if (!boy) { alert("कृपया Active Delivery Boy चुनें।"); return; }
+      const patch = { pickup_boy_id: boy.id, pickup_person_name: boy.name || "Admin Delivery Boy", pickup_person_phone: boy.phone || "", pickup_status: "assigned" };
+      try {
+        const { data, error } = await sb.from("orders").update(patch).eq("id", orderId).select("id,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_status");
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) throw new Error("ऑर्डर अपडेट नहीं हुआ। Admin orders UPDATE RLS policy जाँचें।");
+        allOrders = (allOrders || []).map(o => String(o.id) === String(orderId) ? { ...o, ...patch } : o);
+        saveWorkflowMeta(orderId, patch);
+        renderAdminReturnQueue();
+        alert(`${boy.name} को Return Pickup के लिए Assign कर दिया गया है।`);
+      } catch (err) {
+        console.error("Admin return delivery-boy assignment failed:", err);
+        alert("Delivery Boy assign नहीं हुआ।\n" + (err?.message || String(err)));
+      }
+    };
+
+    window.adminOpenReturnByInput = function() {
+      const raw = String(document.getElementById("admin-ret-order-id")?.value || "").trim();
+      if (!raw) { alert("Order ID / Invoice / Order Code डालें।"); return; }
+      const found = (allOrders || []).find(o => [o.id, o.order_code, o.invoice_number, o.order_no].some(v => String(v || "").toLowerCase() === raw.toLowerCase()));
+      if (!found) { alert("यह ऑर्डर Admin की लोड की गई सूची में नहीं मिला। Refresh करके फिर कोशिश करें।"); return; }
+      const info = typeof getReturnInfo === "function" ? getReturnInfo(found) : {};
+      alert(`Order: ${found.invoice_number || found.order_code || found.id}\nReturn Status: ${info.status || found.return_status || 'none'}\nReason: ${info.reason || '-'}`);
     };
 
     async function loadAdmin() {
