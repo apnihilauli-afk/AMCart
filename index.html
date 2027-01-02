@@ -3146,8 +3146,9 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
         String(o.pickup_mode || "").toLowerCase() === "admin_boy" &&
         Boolean(myDeliveryBoyId) && String(o.pickup_boy_id || "") === myDeliveryBoyId;
       const isInSelectedDeliveredRange = (o) => {
-        // A Return Pickup is not a successful customer delivery. Do not count
-        // the original order's delivered flag as a new delivery-boy delivery.
+        // Delivered orders stay hidden until the Delivery Boy selects a date range.
+        // A Return Pickup is not a successful customer delivery.
+        if (!fromDate && !toDate) return false;
         if (isReturnPickupForMe(o) || !isOrderDelivered(o)) return false;
         const day = deliveredDate(o);
         if (!day) return false;
@@ -3161,7 +3162,9 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
       $("del-today-count").textContent = mine.filter((o) => (o.created_at || "").slice(0, 10) === todayStr).length;
       $("del-pending-count").textContent = pendingMine.length;
       $("del-done-count").textContent = deliveredInRange.length;
-      $("del-date-summary").textContent = `चुनी अवधि ${fromDate || "शुरुआत"} से ${toDate || "आज तक"}: ${deliveredInRange.length} ऑर्डर डिलीवर हुए।`;
+      $("del-date-summary").textContent = (!fromDate && !toDate)
+        ? `अभी केवल पेंडिंग ऑर्डर दिख रहे हैं। डिलीवर ऑर्डर देखने के लिए From और To तारीख चुनकर रिपोर्ट देखें।`
+        : `चुनी अवधि ${fromDate || "शुरुआत"} से ${toDate || "आज तक"}: ${deliveredInRange.length} ऑर्डर डिलीवर हुए।`;
       $("delivery-orders-area").innerHTML = !visibleMine.length ? `<div class="warn-bar">इस तारीख की अवधि में कोई डिलीवर ऑर्डर नहीं मिला और कोई पेंडिंग ऑर्डर भी नहीं है।</div>` : visibleMine.map((o) => {
         const meta = extractOrderMeta(o), done = isOrderDelivered(o), accepted = Boolean(o.delivery_accepted_by_boy);
         const isReturnPickup = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && String(o.pickup_boy_id || "") === myDeliveryBoyId;
