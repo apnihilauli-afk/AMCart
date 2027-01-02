@@ -3142,14 +3142,21 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
         const dt = new Date(raw);
         return Number.isNaN(dt.getTime()) ? String(raw).slice(0, 10) : dt.toISOString().slice(0, 10);
       };
+      const isReturnPickupForMe = (o) =>
+        String(o.pickup_mode || "").toLowerCase() === "admin_boy" &&
+        Boolean(myDeliveryBoyId) && String(o.pickup_boy_id || "") === myDeliveryBoyId;
       const isInSelectedDeliveredRange = (o) => {
-        if (!isOrderDelivered(o)) return false;
+        // A Return Pickup is not a successful customer delivery. Do not count
+        // the original order's delivered flag as a new delivery-boy delivery.
+        if (isReturnPickupForMe(o) || !isOrderDelivered(o)) return false;
         const day = deliveredDate(o);
         if (!day) return false;
         return (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
       };
       const deliveredInRange = mine.filter(isInSelectedDeliveredRange);
-      const pendingMine = mine.filter((o) => !isOrderDelivered(o));
+      // Keep assigned Return Pickups visible as pending work, even if the
+      // original order had already been marked delivered before the return.
+      const pendingMine = mine.filter((o) => isReturnPickupForMe(o) || !isOrderDelivered(o));
       const visibleMine = [...pendingMine, ...deliveredInRange].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
       $("del-today-count").textContent = mine.filter((o) => (o.created_at || "").slice(0, 10) === todayStr).length;
       $("del-pending-count").textContent = pendingMine.length;
