@@ -3130,6 +3130,7 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
       // Normal delivery assignments use assigned_delivery_email; return pickups use pickup_boy_id.
       const mine = orders.filter((o) =>
         (o.assigned_delivery_email || "").trim().toLowerCase() === myEmail ||
+        (myDeliveryBoyId && String(o.delivery_boy_id || "") === myDeliveryBoyId) ||
         (myDeliveryBoyId && String(o.pickup_boy_id || "") === myDeliveryBoyId)
       );
       const todayStr = new Date().toISOString().slice(0, 10);
