@@ -1919,50 +1919,50 @@ window.assignReturnPickup = async function(order, cfg) {
 
 window.placeRedeliveryOrder = async function(orderId, trackingId) {
   const cleanId = String(trackingId || "").trim();
-  if (!cleanId) {
-    alert("री-डिलीवरी ऑर्डर प्लेस करने से पहले Replacement Tracking ID डालें।");
+  if (!cleanId) { alert("री-डिलीवरी ऑर्डर प्लेस करने से पहले Replacement Tracking ID डालें।"); return false; }
+  const current = (allOrders || []).find(o => String(o.id) === String(orderId)) || {};
+  if (String(current.replacement_tracking_id || "").trim() || ["shipped", "delivered"].includes(String(current.replacement_status || "").toLowerCase())) {
+    alert("Re-delivery ऑर्डर पहले ही प्लेस हो चुका है। इसे दोबारा प्लेस नहीं किया जा सकता।");
     return false;
   }
-  const payload = {
-    return_status: "approved",
-    replacement_status: "shipped",
-    replacement_tracking_id: cleanId,
-    replacement_placed_at: new Date().toISOString()
-  };
-  if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, payload);
-  allOrders = (allOrders || []).map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
-  if (Array.isArray(window.myOrders)) {
-    window.myOrders = window.myOrders.map((o) => (String(o.id) === String(orderId) ? { ...o, ...payload } : o));
-  }
+  const payload = { return_status: "approved", replacement_status: "shipped", replacement_tracking_id: cleanId, replacement_placed_at: new Date().toISOString(), status: "out_for_delivery", delivery_accepted_by_boy: false, delivery_otp: null };
   try {
-    if (typeof sb !== "undefined" && sb) {
-      await sb.from("orders").update(payload).eq("id", orderId);
-    }
-  } catch (err) { console.warn("placeRedeliveryOrder DB warning:", err); }
-  const targetOrd = (allOrders || []).find((o) => String(o.id) === String(orderId)) || {};
-  if (typeof triggerEmailNotification === "function") {
-    await triggerEmailNotification({
-      type: "redelivery_placed_admin",
-      invoice: targetOrd.invoice_number || targetOrd.order_code || orderId,
-      tracking_id: cleanId,
-      admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "",
-      total: targetOrd.total || targetOrd.total_amount || 0
-    });
+    if (typeof sb === "undefined" || !sb) throw new Error("डेटाबेस कनेक्शन उपलब्ध नहीं है।");
+    const { data, error } = await sb.from("orders").update(payload)
+      .eq("id", orderId).or("replacement_tracking_id.is.null,replacement_tracking_id.eq.")
+      .select("id,replacement_status,replacement_tracking_id,replacement_placed_at,pickup_mode,pickup_boy_id");
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.length) throw new Error("यह Re-delivery ऑर्डर पहले ही प्लेस हो चुका है या अपडेट की अनुमति नहीं है।");
+    if (typeof saveWorkflowMeta === "function") saveWorkflowMeta(orderId, payload);
+    allOrders = (allOrders || []).map(o => String(o.id) === String(orderId) ? { ...o, ...payload } : o);
+    if (Array.isArray(window.myOrders)) window.myOrders = window.myOrders.map(o => String(o.id) === String(orderId) ? { ...o, ...payload } : o);
+  } catch (err) {
+    console.error("placeRedeliveryOrder persistence failed:", err);
+    alert("Re-delivery ऑर्डर प्लेस नहीं हुआ।\n" + (err?.message || String(err)));
+    return false;
   }
-  alert("Re-delivery ऑर्डर प्लेस हो गया! एडमिन/पिकअप टीम को नोटिफिकेशन भेज दिया गया है।");
+  const targetOrd = (allOrders || []).find(o => String(o.id) === String(orderId)) || current;
+  if (typeof triggerEmailNotification === "function") {
+    try { await triggerEmailNotification({ type: "redelivery_placed_admin", invoice: targetOrd.invoice_number || targetOrd.order_code || orderId, tracking_id: cleanId, admin_email: typeof ADMIN_NOTIFY_EMAIL !== "undefined" ? ADMIN_NOTIFY_EMAIL : "", total: targetOrd.total || targetOrd.total_amount || 0 }); }
+    catch (notifyErr) { console.warn("Redelivery notification failed:", notifyErr); }
+  }
+  alert("Re-delivery ऑर्डर एक बार के लिए प्लेस हो गया। अब Delivery Option और Tracking ID लॉक रहेंगे।");
   return true;
 };
 
 window.handleReturnPickupAction = async function(orderId, mode) {
   const ordersList = Array.isArray(window.allOrders) ? window.allOrders : (Array.isArray(allOrders) ? allOrders : []);
   const order = ordersList.find(x => String(x.id) === String(orderId)) || { id: orderId };
+  if (String(order.replacement_tracking_id || "").trim() || ["shipped", "delivered"].includes(String(order.replacement_status || "").toLowerCase())) {
+    alert("Re-delivery ऑर्डर प्लेस होने के बाद Delivery Option बदला नहीं जा सकता।"); return;
+  }
   let cfg;
-  if (mode === "admin_boy") cfg = { mode, boyId: null, name: "Admin Pickup — Awaiting Admin Assignment", phone: "", note: "Admin pickup requested; delivery boy assignment pending (6% pickup fee)" };
+  if (mode === "admin_boy") cfg = { mode, boyId: null, name: "Admin Pickup — Awaiting Admin Assignment", phone: "", note: "Admin delivery boy selected (6% pickup + 6% re-delivery fee)" };
   else if (mode === "custom") {
-    const name = prompt("Custom Pickup Person का नाम (वैकल्पिक):") || "Custom Pickup";
-    const phone = prompt("Custom Pickup Person का फ़ोन (वैकल्पिक):") || "";
-    cfg = { mode, name, phone, note: "Custom pickup (0% fee)" };
-  } else cfg = { mode: "seller_self", name: "Self Pickup", phone: "", note: "Self pickup (0% fee)" };
+    const name = prompt("Custom Delivery Person / Courier का नाम (वैकल्पिक):") || "Custom Delivery";
+    const phone = prompt("Custom Delivery Person का फ़ोन (वैकल्पिक):") || "";
+    cfg = { mode, name, phone, note: "Custom delivery (0% fee)" };
+  } else cfg = { mode: "seller_self", name: "Self Delivery", phone: "", note: "Self delivery (0% fee)" };
 
   const patch = await window.assignReturnPickup(order, cfg);
   const client = (typeof sb !== "undefined" && sb) ? sb : null;
@@ -1990,6 +1990,13 @@ window.handleReturnPickupAction = async function(orderId, mode) {
   }
 };
 
+
+window.handleSaveReturnDeliveryOption = async function(orderId) {
+  const sel = document.getElementById(`return-delivery-option-${orderId}`);
+  const mode = String(sel?.value || "seller_self");
+  if (!["seller_self", "admin_boy", "custom"].includes(mode)) { alert("कृपया Delivery Option चुनें।"); return; }
+  await window.handleReturnPickupAction(orderId, mode);
+};
 
 window.markReturnPickupDone = async function(orderId) {
   const payload = { pickup_status: "pickup_done", replacement_status: "pickup_done" };
@@ -2211,7 +2218,7 @@ function computeSellerNetPayout(order, baseCommissionAmount = 0) {
         if (currentUser?.id) {
           const { data: returnRows, error: returnError } = await sb
             .from("orders")
-            .select("id,order_code,seller_id,return_status,return_reason,return_comment,return_photos,return_requested_at,return_decision_by,return_decision_reason,return_decided_at,return_rejection_reason,return_rejected_by,return_resolved_at,replacement_status,replacement_tracking_id,pickup_mode,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_note,pickup_commission_rate,pickup_commission_amount,pickup_status,buyer_pickup_snapshot")
+            .select("id,order_code,seller_id,return_status,return_reason,return_comment,return_photos,return_requested_at,return_decision_by,return_decision_reason,return_decided_at,return_rejection_reason,return_rejected_by,return_resolved_at,replacement_status,replacement_tracking_id,redelivery_proof_photos,redelivered_at,pickup_mode,pickup_boy_id,pickup_person_name,pickup_person_phone,pickup_note,pickup_commission_rate,pickup_commission_amount,pickup_status,buyer_pickup_snapshot")
             .eq("seller_id", currentUser.id);
           if (returnError) console.warn("Seller return fields fetch error:", returnError);
           else if (Array.isArray(returnRows) && returnRows.length) {
@@ -2810,6 +2817,9 @@ const isRejected = ["rejected", "return_rejected", "declined"].includes(st);
   const photosHtml = (r.photos || []).map(src =>
     `<a href="${escapeAttr(src)}" target="_blank"><img src="${escapeAttr(src)}" alt="return" style="width:52px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" /></a>`
   ).join("");
+  const redeliveryProofPhotos = Array.isArray(o.redelivery_proof_photos) ? o.redelivery_proof_photos : [];
+  const redeliveryProofHtml = (role === "seller" || role === "admin") && redeliveryProofPhotos.length
+    ? `<div style="margin-top:8px;"><strong>Delivery Boy Re-delivery Proof (${redeliveryProofPhotos.length} फ़ोटो):</strong><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${redeliveryProofPhotos.map(src => `<a href="${escapeAttr(src)}" target="_blank"><img src="${escapeAttr(src)}" alt="redelivery proof" style="width:58px;height:58px;object-fit:cover;border-radius:6px;border:1px solid #86efac;" /></a>`).join("")}</div></div>` : "";
 
   const actionsHtml = (role === "seller" || role === "admin") && st === "requested"
     ? `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
@@ -2825,6 +2835,7 @@ const isRejected = ["rejected", "return_rejected", "declined"].includes(st);
     <div style="margin-top:4px;"><strong>कारण:</strong> ${escapeHtml(r.reason || "-")}</div>
     ${r.comment && String(r.comment).trim() !== String(r.decisionReason || "").trim() ? `<div style="margin-top:2px;"><strong>डिटेल्स:</strong> ${escapeHtml(r.comment)}</div>` : ""}
     ${photosHtml ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${photosHtml}</div>` : ""}
+    ${redeliveryProofHtml}
     ${r.decisionReason ? `<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:${isRejected ? "#fef2f2 !important" : "#dcfce7"};border:1px solid ${isRejected ? "#fca5a5 !important" : "#bbf7d0"};color:${isRejected ? "#991b1b !important" : "#14532d"};font-weight:${isRejected ? "700" : "500"};"><strong>${isRejected ? "Rejected कारण" : escapeHtml(r.decisionBy || "Seller/Admin") + " टिप्पणी"}:</strong> ${escapeHtml(r.decisionReason)}</div>` : ""}
     ${actionsHtml}
     ${(isApproved && role !== "seller" && role !== "admin" && typeof window.renderCustomerReplacementTracker === "function") ? window.renderCustomerReplacementTracker(o) : ""}
@@ -3142,9 +3153,12 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
         const dt = new Date(raw);
         return Number.isNaN(dt.getTime()) ? String(raw).slice(0, 10) : dt.toISOString().slice(0, 10);
       };
-      const isReturnPickupForMe = (o) =>
-        String(o.pickup_mode || "").toLowerCase() === "admin_boy" &&
-        Boolean(myDeliveryBoyId) && String(o.pickup_boy_id || "") === myDeliveryBoyId;
+      const isReturnPickupForMe = (o) => {
+        const assignedToMe = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && Boolean(myDeliveryBoyId) && String(o.pickup_boy_id || "") === myDeliveryBoyId;
+        const pickupDone = ["pickup_done", "picked_up", "completed"].includes(String(o.pickup_status || "").toLowerCase());
+        const redeliveryStarted = ["shipped", "delivered"].includes(String(o.replacement_status || "").toLowerCase());
+        return assignedToMe && !(pickupDone && redeliveryStarted);
+      };
       const isInSelectedDeliveredRange = (o) => {
         // Delivered orders stay hidden until the Delivery Boy selects a date range.
         // A Return Pickup is not a successful customer delivery.
@@ -3167,14 +3181,16 @@ return `<div class="card"><div style="display:flex;justify-content:space-between
         : `चुनी अवधि ${fromDate || "शुरुआत"} से ${toDate || "आज तक"}: ${deliveredInRange.length} ऑर्डर डिलीवर हुए।`;
       $("delivery-orders-area").innerHTML = !visibleMine.length ? `<div class="warn-bar">इस तारीख की अवधि में कोई डिलीवर ऑर्डर नहीं मिला और कोई पेंडिंग ऑर्डर भी नहीं है।</div>` : visibleMine.map((o) => {
         const meta = extractOrderMeta(o), done = isOrderDelivered(o), accepted = Boolean(o.delivery_accepted_by_boy);
-        const isReturnPickup = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && String(o.pickup_boy_id || "") === myDeliveryBoyId;
+        const assignedReturnBoy = String(o.pickup_mode || "").toLowerCase() === "admin_boy" && String(o.pickup_boy_id || "") === myDeliveryBoyId;
         const pickupDone = ["pickup_done", "picked_up", "completed"].includes(String(o.pickup_status || "").toLowerCase());
+        const isAdminRedelivery = assignedReturnBoy && pickupDone && ["shipped", "delivered"].includes(String(o.replacement_status || "").toLowerCase());
+        const isReturnPickup = assignedReturnBoy && !isAdminRedelivery;
         const itemsText = (o.items || []).map((it) => `${it.title} ×${it.qty || 1}`).join(", ") || (o.title || "-");
         const phoneText = [meta.phone, meta.altPhone].filter((v) => v && v !== "-").join(" / ") || "-";
         const telHref = (meta.phone || "").replace(/[^\d+]/g, "");
         const deliveryStamp = done ? (o.delivered_at || o.delivery_completed_at || o.updated_at || "") : (o.created_at || "");
         const deliveryDateText = deliveryStamp ? new Date(deliveryStamp).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) : "-";
-        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0,8))}</strong> • ${isReturnPickup ? `Return Pickup • <span class="badge">${pickupDone ? "PICKUP DONE" : "PICKUP ASSIGNED"}</span>` : `Tracking: <strong>${escapeHtml(o.tracking_id || "-")}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span>`}<p style="margin:6px 0;"><strong>Delivery Date & Time:</strong> ${escapeHtml(deliveryDateText)}</p><p style="margin:6px 0;"><strong>Product(s):</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Buyer Name:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Delivery Address:</strong> ${escapeHtml(meta.address)}${meta.district && meta.district !== "-" ? `, ${escapeHtml(meta.district)}` : ""} ${meta.pincode && meta.pincode !== "-" ? `(${escapeHtml(meta.pincode)})` : ""}</p>${isReturnPickup ? (pickupDone ? `<div style="color:var(--ok);font-weight:700;">Return pickup completed</div>` : `<button class="btn-ok" type="button" onclick="markReturnPickupDoneByDeliveryBoy('${escapeAttr(o.id)}')">Return Pickup Done</button>`) : done ? `<div style="color:var(--ok);font-weight:700;">Delivered</div>` : (!o.seller_confirmed || !o.tracking_id) ? `<button class="btn-ok" type="button" onclick="confirmPickupDone('${escapeAttr(o.id)}')">पिकअप पूरा करें (Tracking ID जनरेट करें)</button>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">डिलीवरी / री-डिलीवरी फ़ोटो (5 से 6 फ़ोटो) *</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>`}</div>`;
+        return `<div class="card"><strong>${escapeHtml(o.invoice_number || o.order_code || o.id.slice(0,8))}</strong> • ${isReturnPickup ? `Return Pickup • <span class="badge">${pickupDone ? "PICKUP DONE" : "PICKUP ASSIGNED"}</span>` : `${isAdminRedelivery ? "Return Re-delivery" : "Tracking"}: <strong>${escapeHtml(isAdminRedelivery ? (o.replacement_tracking_id || "-") : (o.tracking_id || "-"))}</strong> • <span class="badge">${done ? "DELIVERED" : accepted ? "OUT FOR DELIVERY" : "ASSIGNED"}</span>`}<p style="margin:6px 0;"><strong>${isAdminRedelivery ? "Re-delivery Date & Time:" : "Delivery Date & Time:"}</strong> ${escapeHtml(deliveryDateText)}</p><p style="margin:6px 0;"><strong>Product(s):</strong> ${escapeHtml(itemsText)}</p><p style="margin:6px 0;"><strong>Buyer Name:</strong> ${escapeHtml(meta.name)} • <strong>Mobile:</strong> ${telHref ? `<a href="tel:${escapeAttr(telHref)}">${escapeHtml(phoneText)}</a>` : escapeHtml(phoneText)}</p><p style="margin:6px 0;"><strong>Delivery Address:</strong> ${escapeHtml(meta.address)}${meta.district && meta.district !== "-" ? `, ${escapeHtml(meta.district)}` : ""} ${meta.pincode && meta.pincode !== "-" ? `(${escapeHtml(meta.pincode)})` : ""}</p>${isReturnPickup ? (pickupDone ? `<div style="color:var(--ok);font-weight:700;">Return pickup completed — Re-delivery Tracking ID आने पर यह ऑर्डर फिर दिखाई देगा।</div>` : `<button class="btn-ok" type="button" onclick="markReturnPickupDoneByDeliveryBoy('${escapeAttr(o.id)}')">Return Pickup Done</button>`) : done ? `<div style="color:var(--ok);font-weight:700;">${isAdminRedelivery ? "Return Re-delivery completed" : "Delivered"}</div>` : (!isAdminRedelivery && (!o.seller_confirmed || !o.tracking_id)) ? `<button class="btn-ok" type="button" onclick="confirmPickupDone('${escapeAttr(o.id)}')">पिकअप पूरा करें (Tracking ID जनरेट करें)</button>` : !accepted ? `<button class="btn-amz" type="button" onclick="acceptOutForDelivery('${escapeAttr(o.id)}')">Accept Out for Delivery (Generate OTP)</button>` : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input id="del-otp-${escapeAttr(o.id)}" class="field" style="max-width:180px;" maxlength="6" placeholder="Customer 6-digit Delivery OTP" /><button class="btn-ok" type="button" onclick="verifyDeliveryOtp('${escapeAttr(o.id)}')">Verify & Deliver</button></div> <div style="margin-top:8px;width:100%;"><label class="field-label">${isAdminRedelivery ? "री-डिलीवरी की 5 से 6 फ़ोटो *" : "डिलीवरी की 5 से 6 फ़ोटो *"}</label><input id="del-proof-${escapeAttr(o.id)}" class="field" type="file" accept="image/*" multiple onchange="onDeliveryProofChange('${escapeAttr(o.id)}', this)" /><div id="del-proof-preview-${escapeAttr(o.id)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div></div>`}</div>`;
       }).join("");
     }
     $("refresh-delivery-btn").onclick = () => renderDeliveryDashboard();
@@ -3253,8 +3269,9 @@ async function uploadDeliveryProofPhotos(orderId, isRedelivery) {
     alert(err.message || "5 से 6 फ़ोटो अपलोड करना ज़रूरी है।");
     return;
   }
-  const proofPatch = ["approved", "accepted", "return_accepted"].includes(String(delOrder.return_status || "").toLowerCase())
-    ? { redelivery_proof_photos: proofUrls, replacement_status: "delivered" }
+  const isReturnRedelivery = ["approved", "accepted", "return_accepted"].includes(String(delOrder.return_status || "").toLowerCase()) && String(delOrder.pickup_mode || "").toLowerCase() === "admin_boy";
+  const proofPatch = isReturnRedelivery
+    ? { redelivery_proof_photos: proofUrls, replacement_status: "delivered", return_status: "redelivered", redelivered_at: new Date().toISOString(), pickup_status: "completed" }
     : { delivery_proof_photos: proofUrls };
   const res = await runDbAction(
     sb.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString(), ...proofPatch }).eq("id", orderId)
@@ -3650,23 +3667,29 @@ window.renderSellerReturns = (orders) => {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
           ${(() => {
-            const isLockedAdmin = curPickupMode === "admin_boy" && ["assigned", "pickup_done", "completed"].includes(curPickupStatus);
-            const isPickupDone = ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus);
+            const isPlaced = Boolean(String(curReplTrk || "").trim()) || ["shipped", "delivered"].includes(String(curReplStatus).toLowerCase());
+            const isLockedAdmin = curPickupMode === "admin_boy" && Boolean(o.pickup_boy_id);
+            const isPickupDone = ["pickup_done", "completed"].includes(String(curPickupStatus).toLowerCase()) || ["pickup_done", "shipped", "delivered"].includes(String(curReplStatus).toLowerCase());
+            const modeValue = ["admin_boy", "custom", "seller_self"].includes(curPickupMode) ? curPickupMode : "seller_self";
             return `
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "seller_self" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','seller_self')">Self Pickup (0%)</button>
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "admin_boy" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','admin_boy')">Admin Delivery Boy (6% Pickup + 6% Re-delivery)</button>
-              <button type="button" ${isLockedAdmin ? "disabled" : ""} class="btn-sm ${curPickupMode === "custom" ? "btn-ok" : "btn-white"} ${isLockedAdmin ? "btn-locked" : ""}" onclick="window.handleReturnPickupAction('${escapeAttr(o.id)}','custom')">Custom Pickup (0%)</button>
+              <label for="return-delivery-option-${escapeAttr(o.id)}" style="font-size:12px;font-weight:700;">Delivery Option:</label>
+              <select id="return-delivery-option-${escapeAttr(o.id)}" class="field" style="max-width:250px;" ${isPlaced || isLockedAdmin ? "disabled" : ""}>
+                <option value="seller_self" ${modeValue === "seller_self" ? "selected" : ""}>Self Delivery (0%)</option>
+                <option value="admin_boy" ${modeValue === "admin_boy" ? "selected" : ""}>Admin Delivery Boy (6% + 6%)</option>
+                <option value="custom" ${modeValue === "custom" ? "selected" : ""}>Custom Delivery (0%)</option>
+              </select>
+              ${!isPlaced && !isLockedAdmin ? `<button type="button" class="btn-ok btn-sm" onclick="window.handleSaveReturnDeliveryOption('${escapeAttr(o.id)}')">Save Delivery Option</button>` : `<span class="badge" style="background:#e2e8f0;color:#334155;">Delivery Option Locked</span>`}
               ${o.pickup_person_name ? `<span style="font-size:12px;color:#0f172a;"><strong>Assigned:</strong> ${escapeHtml(o.pickup_person_name)} ${o.pickup_person_phone ? `(${escapeHtml(o.pickup_person_phone)})` : ""} • Fee: ₹${escapeHtml(pickupFee)}</span>` : ""}
               ${isPickupDone ? `<span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #22c55e;">✓ Pickup Done</span>` : ""}
             `;
           })()}
         </div>
-        ${(curPickupMode !== "admin_boy" || ["pickup_done", "completed"].includes(curPickupStatus) || ["pickup_done", "shipped", "delivered"].includes(curReplStatus)) ? `
+        ${(curPickupMode !== "admin_boy" || ["pickup_done", "completed"].includes(String(curPickupStatus).toLowerCase()) || ["pickup_done", "shipped", "delivered"].includes(String(curReplStatus).toLowerCase())) ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input id="repl-tracking-${escapeAttr(o.id)}" class="field" style="max-width:240px;padding:6px 10px;" placeholder="Replacement / Re-delivery Tracking ID *" value="${escapeAttr(curReplTrk)}" />
-          <button type="button" class="btn-amz btn-sm" onclick="window.handlePlaceRedeliveryAction('${escapeAttr(o.id)}')">Place Re-delivery Order</button>
-          <button type="button" class="btn-ok btn-sm" onclick="window.markReturnRedelivered('${escapeAttr(o.id)}')">Mark Re-delivered</button>
-        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">🔒 डिलीवरी बॉय को पिकअप असाइन हो चुका है — अब कोई बदलाव नहीं हो सकता। पिकअप बॉय द्वारा पिकअप डन करने के बाद ही सेलर और बायर दोनों को <strong>Pickup Done</strong> दिखेगा और Tracking ID / Place Re-delivery खुलेंगे।</div>`}
+          <input id="repl-tracking-${escapeAttr(o.id)}" class="field" style="max-width:240px;padding:6px 10px;" placeholder="Replacement / Re-delivery Tracking ID *" value="${escapeAttr(curReplTrk)}" ${curReplTrk ? "disabled" : ""} />
+          ${curReplTrk ? `<span class="badge" style="background:#dcfce7;color:#166534;">Tracking ID Saved: ${escapeHtml(curReplTrk)}</span>` : `<button type="button" class="btn-amz btn-sm" onclick="window.handlePlaceRedeliveryAction('${escapeAttr(o.id)}')">Place Re-delivery Order</button>`}
+          ${curPickupMode !== "admin_boy" && Boolean(curReplTrk) && !["delivered", "redelivered"].includes(String(curReplStatus).toLowerCase()) ? `<button type="button" class="btn-ok btn-sm" onclick="window.markReturnRedelivered('${escapeAttr(o.id)}')">Mark Re-delivered</button>` : curPickupMode === "admin_boy" ? `<span style="font-size:12px;color:#166534;">Admin Delivery Boy OTP और 5–6 फ़ोटो से डिलीवरी पूरी करेगा।</span>` : ""}
+        </div>` : `<div style="font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;">🔒 Admin Delivery Boy को पिकअप असाइन है। पिकअप पूरा होने के बाद Tracking ID डालकर Re-delivery ऑर्डर प्लेस करें।</div>`}
       </div>` : "";
     return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong>Order #${escapeHtml(o.order_no || o.order_code || o.id || "-")}</strong>${window.getReturnBadgeHtml(o)}</div>
